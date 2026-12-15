@@ -1,0 +1,100 @@
+# Qualité du code avec SonarQube Cloud (indicateur I1) : analyse de tout le dépôt,
+# couverture des tests, puis attente du verdict de la Quality Gate (bloquante).
+#
+# Configuration :
+#   - sonar-project.properties (racine)
+#   - secret GitHub   SONAR_TOKEN        (jeton SonarQube Cloud)
+#   - variables GitHub SONAR_ORGANIZATION et SONAR_PROJECT_KEY (Settings > Secrets and variables > Actions > Variables)
+# Tant que le jeton n'est pas configuré, l'analyse est ignorée avec un avertissement.
+name: Qualité (Sonar)
+
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    name: Analyse SonarQube Cloud
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+    steps:
+      - name: Vérifier la configuration
+        id: config
+        run: |
+          if [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_PROJECT_KEY" ] || [ -z "$SONAR_ORGANIZATION" ]; then
+            echo "::warning::SONAR_TOKEN, SONAR_ORGANIZATION ou SONAR_PROJECT_KEY absent : analyse Sonar ignorée."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Sonar lit les librairies Java dans le cache Maven local (pas de nouveau téléchargement)
+          echo "CACHE_MAVEN=$HOME/.m2/repository" >> "$GITHUB_ENV"
+
+      # Historique complet : Sonar distingue le « nouveau code » de l'existant
+      - if: steps.config.outputs.active == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Repérer les composants
+        id: composants
+        if: steps.config.outputs.active == 'true'
+        run: |
+          premier=$(find services -mindepth 2 -maxdepth 2 -name pom.xml 2>/dev/null | sort | head -n1)
+          {
+            echo "java=$([ -n "$premier" ] && echo true || echo false)"
+            echo "repertoire=$(dirname "${premier:-x/x}")"
+            echo "frontend=$([ -f frontend/package.json ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.composants.outputs.java == 'true'
+        uses: ./.github/actions/preparer-java
+        with:
+          repertoire: ${{ steps.composants.outputs.repertoire }}
+
+      - name: "Services Java : tests et couverture"
+        if: steps.composants.outputs.java == 'true'
+        run: |
+          for pom in services/*/pom.xml; do
+            dossier=$(dirname "$pom")
+            echo "::group::$dossier"
+            (cd "$dossier" && ./mvnw -B verify)
+            echo "::endgroup::"
+          done
+
+      - if: steps.composants.outputs.frontend == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: "Frontend : tests et couverture"
+        if: steps.composants.outputs.frontend == 'true'
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx ng test --watch=false --coverage
+          # Chemins du rapport relatifs à la racine du dépôt (attendu par Sonar)
+          sed -i 's#^SF:src/#SF:frontend/src/#' coverage/frontend/lcov.info
+
+      - name: Analyse et Quality Gate
+        if: steps.config.outputs.active == 'true'
+        uses: SonarSource/sonarqube-scan-action@v8
+        with:
+          args: >
+            -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
+            -Dsonar.java.libraries=${{ env.CACHE_MAVEN }}/**/*.jar
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300

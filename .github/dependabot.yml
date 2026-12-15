@@ -1,0 +1,30 @@
+# Mises à jour automatiques des dépendances (complète le scan Trivy hebdomadaire, indicateur I2).
+# Dé-commenter chaque bloc quand le composant correspondant existe.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: dev
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # - package-ecosystem: maven
+  #   directories: ["/services/*"]
+  #   schedule:
+  #     interval: weekly
+  #   target-branch: dev
+
+  # - package-ecosystem: npm
+  #   directory: /frontend
+  #   schedule:
+  #     interval: weekly
+  #   target-branch: dev
+
+  # - package-ecosystem: docker
+  #   directories: ["/services/*", "/frontend"]
+  #   schedule:
+  #     interval: weekly
+  #   target-branch: dev

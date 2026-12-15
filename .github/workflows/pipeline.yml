@@ -1,0 +1,115 @@
+# =============================================================================
+# Chef d'orchestre de la CI/CD : seul workflow déclenché par les pull requests.
+#
+#   détection ─► ① CI troc · CI notification · CI frontend · Sécurité · Sonar · Lint
+#                                   │ (en parallèle)
+#                                   ▼
+#                               Verdict  ◄── seul contrôle exigé par la protection de branche
+#
+# À venir : ② Images (build, Trivy, SBOM, signature Cosign) ► ③ DAST ZAP ► ④ Argo CD.
+#
+# Un composant absent (pas encore de pom.xml / package.json) est simplement ignoré :
+# le pipeline reste vert pendant que le dépôt se construit.
+# =============================================================================
+name: Pipeline
+
+on:
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+# Moindre privilège par défaut ; chaque job n'obtient que les droits nécessaires
+permissions:
+  contents: read
+
+# Un nouveau push sur la même pull request annule l'exécution devenue inutile
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detection:
+    name: Détection des composants
+    runs-on: ubuntu-latest
+    outputs:
+      troc: ${{ steps.d.outputs.troc }}
+      notification: ${{ steps.d.outputs.notification }}
+      frontend: ${{ steps.d.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: d
+        run: |
+          {
+            echo "troc=$([ -f services/troc/pom.xml ] && echo true || echo false)"
+            echo "notification=$([ -f services/notification/pom.xml ] && echo true || echo false)"
+            echo "frontend=$([ -f frontend/package.json ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # ① Tests, sécurité et qualité (en parallèle)
+  # ---------------------------------------------------------------------------
+  ci-troc:
+    name: CI troc
+    needs: detection
+    if: needs.detection.outputs.troc == 'true'
+    uses: ./.github/workflows/ci-java.yml
+    with:
+      service: troc
+
+  ci-notification:
+    name: CI notification
+    needs: detection
+    if: needs.detection.outputs.notification == 'true'
+    uses: ./.github/workflows/ci-java.yml
+    with:
+      service: notification
+
+  ci-frontend:
+    name: CI frontend
+    needs: detection
+    if: needs.detection.outputs.frontend == 'true'
+    uses: ./.github/workflows/ci-frontend.yml
+
+  securite:
+    name: Sécurité
+    uses: ./.github/workflows/securite.yml
+    permissions:
+      contents: read
+      security-events: write # publier les rapports dans l'onglet Security
+      actions: read          # requis par CodeQL sur un dépôt privé
+
+  sonar:
+    name: Qualité (Sonar)
+    uses: ./.github/workflows/sonar.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  lint-pipeline:
+    name: Lint des workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vérifier la syntaxe et les expressions des workflows
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color
+
+  # ---------------------------------------------------------------------------
+  # Verdict : un seul contrôle à exiger dans la protection de branche.
+  # Échoue si un job a échoué ou a été annulé ; un composant ignoré (absent) est accepté.
+  # ---------------------------------------------------------------------------
+  verdict:
+    name: Verdict
+    if: always()
+    needs: [detection, ci-troc, ci-notification, ci-frontend, securite, sonar, lint-pipeline]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tous les contrôles doivent être verts
+        env:
+          RESULTATS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Résultats : $RESULTATS"
+          if echo "$RESULTATS" | grep -Eq '"(failure|cancelled)"'; then
+            echo "::error::Au moins un contrôle a échoué : fusion interdite."
+            exit 1
+          fi

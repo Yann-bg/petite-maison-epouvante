@@ -1,0 +1,28 @@
+# Fins de ligne : indispensable pour les membres de l'équipe sous Windows.
+# Les fichiers exécutés DANS les conteneurs Linux doivent garder des fins de ligne LF,
+# même si Git pour Windows convertit le reste en CRLF.
+* text=auto
+
+*.sh        text eol=lf
+mvnw        text eol=lf
+Dockerfile  text eol=lf
+*.template  text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+
+# Recettes exécutées par bash (un \r en fin de ligne les ferait échouer)
+Makefile    text eol=lf
+
+# Sources des ConfigMaps générées par Kustomize : un octet différent change leur hash,
+# donc Windows (CRLF) et Argo CD (LF) redémarreraient Keycloak à tour de rôle.
+keycloak/*.json text eol=lf
+
+# Scripts Windows
+*.cmd       text eol=crlf
+*.ps1       text eol=crlf
+
+# Binaires
+*.ico       binary
+*.png       binary
+*.jpg       binary
+*.pdf       binary

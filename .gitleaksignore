@@ -1,0 +1,3 @@
+# Exceptions Gitleaks : uniquement des faux positifs vérifiés, chacun justifié.
+# Format : <commit>:<fichier>:<règle>:<ligne> (empreinte affichée par Gitleaks).
+# Toute nouvelle exception doit être relue en pull request.

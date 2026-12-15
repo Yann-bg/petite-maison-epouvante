@@ -1,0 +1,205 @@
+# Contrôles DevSecOps statiques (indicateur I2) :
+#   - secrets dans tout l'historique (Gitleaks)
+#   - dépendances vulnérables (Trivy, SCA)
+#   - mauvaises configurations de l'infrastructure : manifestes Kubernetes, Dockerfiles (Trivy, IaC)
+#   - analyse du code et des workflows (CodeQL, SAST)
+# Chaque rapport est publié dans l'onglet Security et archivé 90 jours comme preuve.
+name: Sécurité
+
+on:
+  workflow_call:
+  schedule:
+    - cron: "0 6 * * 1" # chaque lundi : les bases CVE évoluent même sans changement de code
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1
+
+jobs:
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tout l'historique : un secret supprimé reste dans Git
+
+      - name: Rechercher des secrets sur tout l'historique
+        id: gitleaks
+        run: |
+          mkdir -p rapports
+          result=0
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" "$GITLEAKS_IMAGE" \
+            git /repo --gitleaks-ignore-path /repo/.gitleaksignore \
+            --report-format sarif --report-path /repo/rapports/gitleaks.sarif \
+            --redact --no-banner --verbose || result=$?
+          [ -s rapports/gitleaks.sarif ] && echo "rapport=true" >> "$GITHUB_OUTPUT"
+          exit "$result"
+
+      - name: Publier dans GitHub Security
+        if: always() && steps.gitleaks.outputs.rapport == 'true'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: rapports/gitleaks.sarif
+          category: gitleaks
+
+      - name: Archiver la preuve
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuve-gitleaks-${{ github.run_id }}
+          path: rapports/
+          if-no-files-found: ignore
+          retention-days: 90
+
+  dependances:
+    name: Dépendances (Trivy SCA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Repérer un service Java
+        id: java
+        run: |
+          premier=$(find services -mindepth 2 -maxdepth 2 -name pom.xml 2>/dev/null | sort | head -n1)
+          {
+            echo "repertoire=$(dirname "${premier:-x/x}")"
+            echo "present=$([ -n "$premier" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.java.outputs.present == 'true'
+        uses: ./.github/actions/preparer-java
+        with:
+          repertoire: ${{ steps.java.outputs.repertoire }}
+
+      # Trivy lit le cache Maven local : les dépendances (y compris transitives) sont résolues avant
+      - name: Résoudre les dépendances Java
+        if: steps.java.outputs.present == 'true'
+        run: |
+          for pom in services/*/pom.xml; do
+            (cd "$(dirname "$pom")" && ./mvnw -B -q dependency:resolve)
+          done
+
+      - name: Cache de la base de vulnérabilités Trivy
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+
+      - name: Rapport complet (toutes gravités)
+        id: rapport
+        run: |
+          mkdir -p rapports
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" -v "$HOME/.m2:/root/.m2:ro" \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            fs --quiet --offline-scan --scanners vuln --format sarif \
+            --output /repo/rapports/trivy-dependances.sarif /repo
+          echo "rapport=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publier dans GitHub Security
+        if: always() && steps.rapport.outputs.rapport == 'true'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: rapports/trivy-dependances.sarif
+          category: trivy-dependances
+
+      - name: Archiver la preuve
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuve-trivy-dependances-${{ github.run_id }}
+          path: rapports/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Bloquer si vulnérabilité HIGH ou CRITICAL corrigible
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -v "$HOME/.m2:/root/.m2:ro" \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            fs --quiet --offline-scan --skip-db-update --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /repo
+
+  iac:
+    name: Infrastructure as Code (Trivy misconfig)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Manifestes Kubernetes, Dockerfiles, charts : conteneur root, absence de limites, privilèges...
+      - name: Rapport complet
+        id: rapport
+        run: |
+          mkdir -p rapports
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" "$TRIVY_IMAGE" \
+            config --quiet --format sarif --output /repo/rapports/trivy-iac.sarif /repo
+          echo "rapport=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publier dans GitHub Security
+        if: always() && steps.rapport.outputs.rapport == 'true'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: rapports/trivy-iac.sarif
+          category: trivy-iac
+
+      - name: Bloquer si mauvaise configuration HIGH ou CRITICAL
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" "$TRIVY_IMAGE" \
+            config --quiet --severity HIGH,CRITICAL --exit-code 1 /repo
+
+  langages:
+    name: Langages à analyser
+    runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.l.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v7
+      # "actions" : CodeQL analyse aussi les workflows (injections de script, droits excessifs)
+      - id: l
+        run: |
+          liste='"actions"'
+          [ -n "$(find services -mindepth 2 -maxdepth 2 -name pom.xml 2>/dev/null)" ] && liste="$liste,\"java-kotlin\""
+          [ -f frontend/package.json ] && liste="$liste,\"javascript-typescript\""
+          echo "liste=[$liste]" >> "$GITHUB_OUTPUT"
+
+  codeql:
+    name: Code (CodeQL ${{ matrix.langage }})
+    needs: langages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        langage: ${{ fromJSON(needs.langages.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.langage }}
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: codeql-${{ matrix.langage }}
