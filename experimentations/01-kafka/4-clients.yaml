@@ -10,6 +10,8 @@ metadata:
 spec:
   securityContext:
     runAsNonRoot: true
+    runAsUser: 10001          # UID/GID > 10000 : aucun recouvrement avec un compte de l'hôte
+    runAsGroup: 10001
     seccompProfile: { type: RuntimeDefault }
   containers:
     - name: outils
@@ -32,7 +34,7 @@ spec:
           valueFrom: { secretKeyRef: { name: troc, key: sasl.jaas.config } }
       resources:
         requests: { memory: 256Mi, cpu: 50m }
-        limits: { memory: 512Mi }
+        limits: { memory: 512Mi, cpu: 500m }
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true   # seul /tmp (emptyDir) est inscriptible
@@ -55,6 +57,8 @@ metadata:
 spec:
   securityContext:
     runAsNonRoot: true
+    runAsUser: 10001          # UID/GID > 10000 : aucun recouvrement avec un compte de l'hôte
+    runAsGroup: 10001
     seccompProfile: { type: RuntimeDefault }
   containers:
     - name: outils
@@ -77,7 +81,7 @@ spec:
           valueFrom: { secretKeyRef: { name: notification, key: sasl.jaas.config } }
       resources:
         requests: { memory: 256Mi, cpu: 50m }
-        limits: { memory: 512Mi }
+        limits: { memory: 512Mi, cpu: 500m }
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true   # seul /tmp (emptyDir) est inscriptible
@@ -100,6 +104,8 @@ metadata:
 spec:
   securityContext:
     runAsNonRoot: true
+    runAsUser: 10001          # UID/GID > 10000 : aucun recouvrement avec un compte de l'hôte
+    runAsGroup: 10001
     seccompProfile: { type: RuntimeDefault }
   containers:
     - name: outils
@@ -122,7 +128,7 @@ spec:
           valueFrom: { secretKeyRef: { name: intrus, key: sasl.jaas.config } }
       resources:
         requests: { memory: 256Mi, cpu: 50m }
-        limits: { memory: 512Mi }
+        limits: { memory: 512Mi, cpu: 500m }
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true   # seul /tmp (emptyDir) est inscriptible
@@ -145,6 +151,8 @@ metadata:
 spec:
   securityContext:
     runAsNonRoot: true
+    runAsUser: 10001          # UID/GID > 10000 : aucun recouvrement avec un compte de l'hôte
+    runAsGroup: 10001
     seccompProfile: { type: RuntimeDefault }
   containers:
     - name: outils
@@ -167,7 +175,7 @@ spec:
           valueFrom: { secretKeyRef: { name: banc, key: sasl.jaas.config } }
       resources:
         requests: { memory: 256Mi, cpu: 50m }
-        limits: { memory: 512Mi }
+        limits: { memory: 512Mi, cpu: 500m }
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true   # seul /tmp (emptyDir) est inscriptible

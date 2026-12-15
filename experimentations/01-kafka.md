@@ -60,11 +60,11 @@ minikube delete -p pme
 | `1-cluster.yaml` | `KafkaNodePool` (3 nœuds KRaft) et `Kafka` (listener TLS + SCRAM, ACL, réplication) |
 | `2-topics.yaml` | `annonce.publiee` (3 partitions, 3 répliques, rétention 7 jours) et `exp.charge` (mesures) |
 | `3-utilisateurs.yaml` | Un `KafkaUser` par service : `troc` (écriture seule), `notification` (lecture seule + groupe), `intrus` (aucun droit utile), `banc` (mesures) |
-| `4-clients.yaml` | Un pod client par identité, avec la CA du cluster et **son seul** mot de passe ; non-root, capabilities retirées, système de fichiers en lecture seule |
+| `4-clients.yaml` | Un pod client par identité, avec la CA du cluster et **son seul** mot de passe ; UID et GID 10001, capabilities retirées, système de fichiers en lecture seule, limites CPU et mémoire |
 
 ## Résultats
 
-Rapport brut de la dernière exécution : [resultats/rapport-20261215-141938.txt](01-kafka/resultats/rapport-20261215-141938.txt). **10 scénarios sur 10 conformes, à chacune des 3 exécutions complètes.** Les mesures sont données en fourchette sur ces 3 exécutions.
+Rapport brut de la dernière exécution : [resultats/rapport-20261215-145025.txt](01-kafka/resultats/rapport-20261215-145025.txt). **10 scénarios sur 10 conformes, à chacune des 3 exécutions complètes.** Les mesures sont données en fourchette sur ces 3 exécutions.
 
 | # | Scénario | Résultat attendu | Résultat obtenu |
 |---|---|---|---|

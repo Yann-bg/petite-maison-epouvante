@@ -1,4 +1,4 @@
-EXP-01 Kafka (Strimzi) — 2026-12-15 14:19:39
+EXP-01 Kafka (Strimzi) — 2026-12-15 14:50:25
 Cluster : 4.4.0 · Strimzi 1.4.0
 
 T2 Parcours nominal : troc publie, notification consomme
@@ -18,14 +18,14 @@ T4 Durabilité : 5 annonces publiées pendant que le consommateur est arrêté
 
 T5 Tolérance aux pannes : arrêt brutal d'un broker pendant l'envoi de 30 000 messages (acks=all)
   arrêt brutal de evenements-mixte-0 (kubectl delete --grace-period=0 --force)
-  broker de retour en 22 s
-  5010 records sent, 1000.8 records/sec (0.49 MB/sec), 5.8 ms avg latency, 20.0 ms max latency.
-30000 records sent, 999.500250 records/sec (0.49 MB/sec), 19.60 ms avg latency, 1091.00 ms max latency, 6 ms 50th, 29 ms 95th, 496 ms 99th, 1056 ms 99.9th.
+  broker de retour en 25 s
+  5007 records sent, 1000.0 records/sec (0.49 MB/sec), 4.9 ms avg latency, 45.0 ms max latency.
+30000 records sent, 999.666778 records/sec (0.49 MB/sec), 88.52 ms avg latency, 2297.00 ms max latency, 6 ms 50th, 897 ms 95th, 1099 ms 99th, 1203 ms 99.9th.
   PASS  T5 aucun message perdu ni dupliqué — 30000 messages écrits sur 30 000 ; 0 erreur(s), 3 envoi(s) relancé(s) vers le nouveau leader
 
 T6 Débit : 200 000 messages de 512 octets, acks=all, TLS + SCRAM
-  producteur : 200000 records sent, 22353.861630 records/sec (10.91 MB/sec), 2181.04 ms avg latency, 3374.00 ms max latency, 2292 ms 50th, 3170 ms 95th, 3278 ms 99th, 3365 ms 99.9th.
-  consommateur : 2026-12-15 13:22:45:808, 2026-12-15 13:22:50:177, 97.7808, 22.3806, 200255, 45835.4314, 3546, 823, 118.8102, 243323.2078
+  producteur : 200000 records sent, 11884.953649 records/sec (5.80 MB/sec), 4071.62 ms avg latency, 6228.00 ms max latency, 4112 ms 50th, 5826 ms 95th, 6125 ms 99th, 6223 ms 99.9th.
+  consommateur : 2026-12-15 13:54:29:413, 2026-12-15 13:54:39:431, 97.7886, 9.7613, 200271, 19991.1160, 5139, 4879, 20.0427, 41047.5507
   (colonnes consommateur : début, fin, Mo lus, Mo/s, messages lus, messages/s, ...)
 
 Bilan : 10 PASS, 0 FAIL
