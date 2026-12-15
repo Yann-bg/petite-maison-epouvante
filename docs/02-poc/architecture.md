@@ -77,7 +77,7 @@ sequenceDiagram
     T->>T: vérifie le JWT, valide l'annonce, modération automatique
     T->>DB: annonce PUBLIEE + événement dans la table outbox (même transaction)
     T-->>M: 201 Created
-    T->>B: publie annonce.publiee (relais de l'outbox)
+    T->>B: publie annonce.publiee (relais de l'outbox, acks=all)
     B->>N: livre annonce.publiee
     N->>N: ignore un événement déjà traité (idempotence)
     N->>N: crée une notification par membre intéressé, sauf l'auteur
@@ -101,6 +101,6 @@ sequenceDiagram
 |---|---|---|
 | 001 | Keycloak comme serveur d'identité | à rédiger |
 | 002 | Une base de données par service | à rédiger |
-| 003 | Communication par événements et transactional outbox | à rédiger |
+| 003 | [Communication par événements et transactional outbox](../decisions/003-evenements-outbox.md) | acceptée |
 | 004 | [Kafka, opéré par Strimzi](../decisions/004-kafka-strimzi.md) | acceptée |
 | 005 | GitOps avec Argo CD | à rédiger |

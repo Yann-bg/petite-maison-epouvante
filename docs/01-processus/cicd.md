@@ -19,9 +19,10 @@
 
 | Type | Objectif | Outil | Où dans le pipeline | Indicateur |
 |---|---|---|---|---|
-| Unitaires | Règles métier (modération, correspondance des centres d'intérêt) | JUnit 5, Mockito / Vitest | Étape 1 | I1 |
-| Intégration | API + PostgreSQL + broker réels et éphémères | Testcontainers | Étape 1 | I1 |
-| Acceptation | Critères d'acceptation du backlog, exécutables | Cucumber (Gherkin) ou RestAssured | Étape 1 | I1 |
+| Unitaires | Règles métier (modération, correspondance des centres d'intérêt) | JUnit 5, AssertJ, Mockito / Vitest | Étape 1 | I1 |
+| Tranche web | Contrat HTTP : codes de réponse, 401/403, validation, format des erreurs | `@WebMvcTest`, Spring Security Test | Étape 1 | I1, I2 |
+| Intégration | API + PostgreSQL + broker réels et éphémères, vérification réelle des jetons, panne du broker | Testcontainers | Étape 1 | I1, I2 |
+| Acceptation | Critères d'acceptation du backlog, exécutés sans modification | Cucumber (Gherkin en français) | Étape 1 | I1 |
 | Sécurité statique | Failles dans le code, dépendances, secrets, IaC | CodeQL, Trivy, Gitleaks | Étape 1 | I2 |
 | Sécurité dynamique | Failles à l'exécution (en-têtes, injections) | OWASP ZAP baseline | Étape 3 | I2 |
 | Bout en bout / smoke | Parcours complet sur l'environnement déployé | Script curl et jq | Après déploiement | I4 |
