@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="Segoe UI, sans-serif">
+<style><![CDATA[
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Special+Elite&display=swap');
+.titre { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-weight: 800; font-size: 46px; fill: #1C1A1F; letter-spacing: -0.5px; }
+.surtitre { font-family: 'Special Elite', 'Courier New', monospace; font-size: 19px; fill: #9B1D30; }
+.soustitre { font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 19px; fill: #6B6670; }
+.ct { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-weight: 700; font-size: 21px; fill: #1C1A1F; }
+.cts { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-weight: 700; font-size: 19px; fill: #1C1A1F; }
+.ct-futur { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-weight: 500; font-size: 19px; fill: #6B6670; }
+.cl { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 13.5px; fill: #6B6670; }
+.cs { font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 15px; fill: #6B6670; }
+.ns { font-family: 'Special Elite', 'Courier New', monospace; font-size: 16px; fill: #1C1A1F; }
+.note { font-family: 'Special Elite', 'Courier New', monospace; font-size: 16px; fill: #6B6670; }
+.fl { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 13px; font-weight: 500;
+       paint-order: stroke; stroke: #E9E6DF; stroke-width: 6px; stroke-linejoin: round; }
+.leg { font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 15px; fill: #1C1A1F; }
+.acteur { font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-weight: 700; font-size: 18px; fill: #1C1A1F; }
+.tampon { font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; fill: #9B1D30; }
+]]></style>
+<defs><marker id="f-encre" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#1C1A1F"/></marker><marker id="d-encre" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#1C1A1F"/></marker><marker id="f-bordeaux" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#9B1D30"/></marker><marker id="d-bordeaux" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#9B1D30"/></marker><marker id="f-sarcelle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0F7C80"/></marker><marker id="d-sarcelle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#0F7C80"/></marker><marker id="f-graphite" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#6B6670"/></marker><marker id="d-graphite" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#6B6670"/></marker></defs>
+<rect width="1920" height="1080" fill="#E9E6DF"/>
+<rect x="250" y="192" width="1630" height="663" rx="4" fill="none" stroke="#9B1D30" stroke-width="1.4" stroke-dasharray="10 6"/>
+<rect x="264" y="181" width="790.8" height="22" fill="#E9E6DF"/>
+<text x="273" y="197" class="ns" text-anchor="start" style="fill:#9B1D30">frontière de confiance — cluster Kubernetes (Minikube en POC, hébergeur UE en cible)</text>
+<rect x="460" y="222" width="890" height="118" rx="4" fill="#DFDBD2" stroke="#1C1A1F" stroke-width="1.4" stroke-dasharray="6 5"/>
+<rect x="474" y="211" width="119.19999999999999" height="22" fill="#E9E6DF"/>
+<text x="483" y="227" class="ns" text-anchor="start">ns identite</text>
+<rect x="460" y="366" width="890" height="474" rx="4" fill="#DFDBD2" stroke="#1C1A1F" stroke-width="1.4" stroke-dasharray="6 5"/>
+<rect x="474" y="355" width="128.39999999999998" height="22" fill="#E9E6DF"/>
+<text x="483" y="371" class="ns" text-anchor="start">ns epouvante</text>
+<rect x="1390" y="222" width="470" height="420" rx="4" fill="#DFDBD2" stroke="#1C1A1F" stroke-width="1.4" stroke-dasharray="6 5"/>
+<rect x="1404" y="211" width="165.2" height="22" fill="#E9E6DF"/>
+<text x="1413" y="227" class="ns" text-anchor="start">ns observabilite</text>
+<rect x="1390" y="668" width="470" height="172" rx="4" fill="#DFDBD2" stroke="#1C1A1F" stroke-width="1.4" stroke-dasharray="6 5"/>
+<rect x="1404" y="657" width="100.8" height="22" fill="#E9E6DF"/>
+<text x="1413" y="673" class="ns" text-anchor="start">ns argocd</text>
+<path d="M212,600 L270,600" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M212,600 L270,600" fill="none" stroke="#9B1D30" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-bordeaux)"/>
+<path d="M200,400 L212,400 L212,790 L200,790" fill="none" stroke="#9B1D30" stroke-width="2.2"/>
+<path d="M337,380 L337,262 L795,262" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M337,380 L337,262 L795,262" fill="none" stroke="#9B1D30" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-bordeaux)"/>
+<path d="M402,450 L795,450" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M402,450 L795,450" fill="none" stroke="#1C1A1F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-encre)"/>
+<path d="M402,600 L495,600" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M402,600 L495,600" fill="none" stroke="#1C1A1F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-encre)"/>
+<path d="M402,692 L1150,692 L1150,652" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M402,692 L1150,692 L1150,652" fill="none" stroke="#1C1A1F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-encre)"/>
+<path d="M700,548 L700,306 L795,306" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M700,548 L700,306 L795,306" fill="none" stroke="#9B1D30" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#f-bordeaux)"/>
+<path d="M1120,548 L1120,326" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1120,548 L1120,326" fill="none" stroke="#9B1D30" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#f-bordeaux)"/>
+<path d="M715,585 L795,585" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M715,585 L795,585" fill="none" stroke="#0F7C80" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-sarcelle)"/>
+<path d="M1015,585 L1095,585" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1015,585 L1095,585" fill="none" stroke="#0F7C80" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-sarcelle)"/>
+<path d="M605,652 L605,728" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M605,652 L605,728" fill="none" stroke="#0F7C80" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-sarcelle)"/>
+<path d="M1250,652 L1250,728" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1250,652 L1250,728" fill="none" stroke="#0F7C80" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-sarcelle)"/>
+<path d="M1352,400 L1420,400" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1352,400 L1420,400" fill="none" stroke="#6B6670" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#f-graphite)"/>
+<path d="M1420,752 L1352,752" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1420,752 L1352,752" fill="none" stroke="#6B6670" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#f-graphite)"/>
+<path d="M502,975 L582,975" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M502,975 L582,975" fill="none" stroke="#1C1A1F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-encre)"/>
+<path d="M1112,975 L1192,975" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1112,975 L1192,975" fill="none" stroke="#1C1A1F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#f-encre)"/>
+<path d="M1322,920 L1322,858" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1322,920 L1322,858" fill="none" stroke="#6B6670" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#f-graphite)"/>
+<path d="M1625,804 L1625,878 L387,878 L387,920" fill="none" stroke="#E9E6DF" stroke-width="9" stroke-linejoin="round"/>
+<path d="M1625,804 L1625,878 L387,878 L387,920" fill="none" stroke="#6B6670" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#f-graphite)"/>
+<circle cx="128" cy="388" r="13" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.8"/><path d="M104,432 C104,406 152,406 152,432 Z" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.8"/>
+<circle cx="128" cy="553" r="13" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.8"/><path d="M104,597 C104,571 152,571 152,597 Z" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.8"/>
+<circle cx="128" cy="718" r="13" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.8"/><path d="M104,762 C104,736 152,736 152,762 Z" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.8"/>
+<rect x="279" y="387" width="130" height="450" rx="3" fill="#9B1D30"/>
+<rect x="272" y="380" width="130" height="450" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="288" y="412" class="ct" text-anchor="start">Ingress</text>
+<text x="288" y="436" class="ct" text-anchor="start">Traefik</text>
+<text x="288" y="460" class="cl" text-anchor="start">TLS 1.3</text>
+<text x="288" y="482" class="cl" text-anchor="start">cert-manager</text>
+<text x="288" y="504" class="cl" text-anchor="start">rate limiting</text>
+<text x="288" y="526" class="cl" text-anchor="start">HSTS · CSP</text>
+<text x="288" y="548" class="cl" text-anchor="start">routes /api/*</text>
+<rect x="802" y="249" width="520" height="84" rx="3" fill="#9B1D30"/>
+<rect x="795" y="242" width="520" height="84" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="811" y="274" class="ct" text-anchor="start">Keycloak</text>
+<text x="811" y="298" class="cl" text-anchor="start">OIDC · realm epouvante · rôles MEMBRE / MODERATEUR</text>
+<text x="811" y="317" class="cl" text-anchor="start">JWT signés RS256 · clés publiques (JWKS)</text>
+<rect x="802" y="405" width="220" height="104" rx="3" fill="#B9B3AA"/>
+<rect x="795" y="398" width="220" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="811" y="430" class="ct" text-anchor="start">Frontend Angular</text>
+<text x="811" y="454" class="cl" text-anchor="start">SPA · nginx non-root</text>
+<text x="811" y="473" class="cl" text-anchor="start">OIDC code + PKCE</text>
+<text x="811" y="492" class="cl" text-anchor="start">RGAA · i18n fr/en</text>
+<rect x="502" y="555" width="220" height="104" rx="3" fill="#B9B3AA"/>
+<rect x="495" y="548" width="220" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="511" y="580" class="ct" text-anchor="start">Service troc</text>
+<text x="511" y="604" class="cl" text-anchor="start">Spring Boot 4 · Java 25</text>
+<text x="511" y="623" class="cl" text-anchor="start">annonces · modération</text>
+<text x="511" y="642" class="cl" text-anchor="start">resource server JWT</text>
+<rect x="802" y="555" width="220" height="104" rx="3" fill="#0F7C80"/>
+<rect x="795" y="548" width="220" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="811" y="580" class="ct" text-anchor="start">Broker</text>
+<text x="811" y="604" class="cl" text-anchor="start">sujet annonce.publiee</text>
+<text x="811" y="623" class="cl" text-anchor="start">livraison au moins 1 fois</text>
+<text x="811" y="642" class="cl" text-anchor="start">choix : EXP-01</text>
+<rect x="1102" y="555" width="220" height="104" rx="3" fill="#B9B3AA"/>
+<rect x="1095" y="548" width="220" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1111" y="580" class="ct" text-anchor="start">Service notification</text>
+<text x="1111" y="604" class="cl" text-anchor="start">Spring Boot 4 · Java 25</text>
+<text x="1111" y="623" class="cl" text-anchor="start">centres d&#x27;intérêt</text>
+<text x="1111" y="642" class="cl" text-anchor="start">consommateur idempotent</text>
+<path d="M502,747 L502,815 A110.0,12 0 0 0 722,815 L722,747 A110.0,12 0 0 0 502,747 Z" fill="#0F7C80" stroke="#0F7C80" stroke-width="1.6"/><ellipse cx="612.0" cy="747" rx="110.0" ry="12" fill="#0F7C80" stroke="#0F7C80" stroke-width="1.6"/>
+<path d="M495,740 L495,808 A110.0,12 0 0 0 715,808 L715,740 A110.0,12 0 0 0 495,740 Z" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/><ellipse cx="605.0" cy="740" rx="110.0" ry="12" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="511" y="774" class="ct" text-anchor="start">PostgreSQL</text>
+<text x="511" y="796" class="cl" text-anchor="start">base troc · Flyway</text>
+<path d="M1102,747 L1102,815 A110.0,12 0 0 0 1322,815 L1322,747 A110.0,12 0 0 0 1102,747 Z" fill="#0F7C80" stroke="#0F7C80" stroke-width="1.6"/><ellipse cx="1212.0" cy="747" rx="110.0" ry="12" fill="#0F7C80" stroke="#0F7C80" stroke-width="1.6"/>
+<path d="M1095,740 L1095,808 A110.0,12 0 0 0 1315,808 L1315,740 A110.0,12 0 0 0 1095,740 Z" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/><ellipse cx="1205.0" cy="740" rx="110.0" ry="12" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1111" y="774" class="ct" text-anchor="start">PostgreSQL</text>
+<text x="1111" y="796" class="cl" text-anchor="start">base notification</text>
+<rect x="1427" y="259" width="410" height="76" rx="3" fill="#B9B3AA"/>
+<rect x="1420" y="252" width="410" height="76" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1436" y="284" class="ct" text-anchor="start">Prometheus</text>
+<text x="1436" y="308" class="cl" text-anchor="start">collecte des métriques · règles d&#x27;alerte</text>
+<rect x="1427" y="351" width="410" height="76" rx="3" fill="#B9B3AA"/>
+<rect x="1420" y="344" width="410" height="76" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1436" y="376" class="ct" text-anchor="start">Collecteur OpenTelemetry</text>
+<text x="1436" y="400" class="cl" text-anchor="start">réception OTLP · :4317</text>
+<rect x="1427" y="443" width="410" height="76" rx="3" fill="#B9B3AA"/>
+<rect x="1420" y="436" width="410" height="76" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1436" y="468" class="ct" text-anchor="start">Tempo</text>
+<text x="1436" y="492" class="cl" text-anchor="start">stockage des traces distribuées</text>
+<rect x="1427" y="535" width="410" height="84" rx="3" fill="#B9B3AA"/>
+<rect x="1420" y="528" width="410" height="84" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1436" y="560" class="ct" text-anchor="start">Grafana</text>
+<text x="1436" y="584" class="cl" text-anchor="start">tableaux de bord SLO (indicateur I3)</text>
+<rect x="1427" y="707" width="410" height="104" rx="3" fill="#B9B3AA"/>
+<rect x="1420" y="700" width="410" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1436" y="732" class="ct" text-anchor="start">Argo CD</text>
+<text x="1436" y="756" class="cl" text-anchor="start">surveille k8s/ sur main</text>
+<text x="1436" y="776" class="cl" text-anchor="start">synchronisation auto · self-heal</text>
+<rect x="279" y="927" width="230" height="110" rx="3" fill="#B9B3AA"/>
+<rect x="272" y="920" width="230" height="110" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="288" y="952" class="ct" text-anchor="start">Dépôt GitHub</text>
+<text x="288" y="976" class="cl" text-anchor="start">code + k8s/ (Kustomize)</text>
+<text x="288" y="996" class="cl" text-anchor="start">branches protégées</text>
+<rect x="589" y="927" width="530" height="110" rx="3" fill="#B9B3AA"/>
+<rect x="582" y="920" width="530" height="110" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="598" y="952" class="ct" text-anchor="start">GitHub Actions</text>
+<text x="598" y="976" class="cl" text-anchor="start">tests unitaires · intégration · acceptation</text>
+<text x="598" y="996" class="cl" text-anchor="start">Sonar · CodeQL · Trivy · Gitleaks · ZAP</text>
+<rect x="1199" y="927" width="260" height="110" rx="3" fill="#9B1D30"/>
+<rect x="1192" y="920" width="260" height="110" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
+<text x="1208" y="952" class="ct" text-anchor="start">GHCR</text>
+<text x="1208" y="976" class="cl" text-anchor="start">image signée (Cosign)</text>
+<text x="1208" y="996" class="cl" text-anchor="start">SBOM (Syft)</text>
+<text x="40" y="62" class="surtitre" text-anchor="start">La Petite Maison de l&#x27;Épouvante — dossier technique v1</text>
+<text x="38" y="116" class="titre" text-anchor="start">Architecture technique du POC</text>
+<text x="40" y="150" class="soustitre" text-anchor="start">Troc communautaire : publication d&#x27;une annonce, modération, notification des membres intéressés</text>
+<line x1="1290" y1="60" x2="1328" y2="60" stroke="#9B1D30" stroke-width="2.4" marker-end="url(#f-bordeaux)"/>
+<text x="1342" y="65" class="leg" text-anchor="start">sécurité, identité, flux chiffrés</text>
+<line x1="1290" y1="90" x2="1328" y2="90" stroke="#1C1A1F" stroke-width="2.4" marker-end="url(#f-encre)"/>
+<text x="1342" y="95" class="leg" text-anchor="start">appels applicatifs (HTTP)</text>
+<line x1="1590" y1="60" x2="1628" y2="60" stroke="#0F7C80" stroke-width="2.4" marker-end="url(#f-sarcelle)"/>
+<text x="1642" y="65" class="leg" text-anchor="start">données et événements</text>
+<line x1="1590" y1="90" x2="1628" y2="90" stroke="#6B6670" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#f-graphite)"/>
+<text x="1642" y="95" class="leg" text-anchor="start">supervision et livraison</text>
+<text x="1290" y="140" class="note" text-anchor="start">Ombre des cartes : bordeaux = sécurité · sarcelle = données</text>
+<text x="1862" y="186" class="fl" text-anchor="end" style="fill:#9B1D30">NetworkPolicies : refus par défaut  ·  Kyverno : images signées, non-root</text>
+<text x="128" y="458" class="acteur" text-anchor="middle">Visiteur</text>
+<text x="128" y="478" class="cs" text-anchor="middle">catalogue public</text>
+<text x="128" y="623" class="acteur" text-anchor="middle">Membre</text>
+<text x="128" y="643" class="cs" text-anchor="middle">troc, notifications</text>
+<text x="128" y="788" class="acteur" text-anchor="middle">Modérateur</text>
+<text x="128" y="808" class="cs" text-anchor="middle">file de modération</text>
+<text x="238" y="568" class="fl" text-anchor="middle" style="fill:#9B1D30">HTTPS</text>
+<text x="238" y="584" class="fl" text-anchor="middle" style="fill:#9B1D30">:443</text>
+<text x="337" y="812" class="note" text-anchor="middle">entrée unique</text>
+<text x="1150" y="384" class="note" text-anchor="start">chaque service :</text>
+<text x="1150" y="406" class="note" text-anchor="start">traces OTLP</text>
+<text x="1150" y="428" class="note" text-anchor="start">/actuator/prometheus</text>
+<text x="40" y="962" class="note" text-anchor="start">chaîne de</text>
+<text x="40" y="984" class="note" text-anchor="start">livraison</text>
+<text x="600" y="254" class="fl" text-anchor="middle" style="fill:#9B1D30">OIDC : code + PKCE</text>
+<text x="422" y="442" class="fl" text-anchor="start" style="fill:#1C1A1F">/  (fichiers de la SPA)</text>
+<text x="448" y="590" class="fl" text-anchor="middle" style="fill:#1C1A1F">/api/troc</text>
+<text x="905" y="684" class="fl" text-anchor="middle" style="fill:#1C1A1F">/api/notifications</text>
+<text x="748" y="298" class="fl" text-anchor="middle" style="fill:#9B1D30">JWKS</text>
+<text x="1110" y="530" class="fl" text-anchor="end" style="fill:#9B1D30">JWKS</text>
+<text x="755" y="575" class="fl" text-anchor="middle" style="fill:#0F7C80">publie</text>
+<text x="1055" y="575" class="fl" text-anchor="middle" style="fill:#0F7C80">consomme</text>
+<text x="615" y="718" class="fl" text-anchor="start" style="fill:#0F7C80">JDBC</text>
+<text x="1260" y="718" class="fl" text-anchor="start" style="fill:#0F7C80">JDBC</text>
+<text x="1386" y="742" class="fl" text-anchor="middle" style="fill:#6B6670">déploie</text>
+<text x="542" y="965" class="fl" text-anchor="middle" style="fill:#1C1A1F">PR</text>
+<text x="1152" y="965" class="fl" text-anchor="middle" style="fill:#1C1A1F">publie</text>
+<text x="1332" y="908" class="fl" text-anchor="start" style="fill:#6B6670">pull des images</text>
+<text x="860" y="873" class="fl" text-anchor="middle" style="fill:#6B6670">surveille le dépôt (GitOps)</text>
+</svg>
