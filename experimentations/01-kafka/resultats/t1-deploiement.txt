@@ -1,0 +1,27 @@
+cluster prêt en 73 s
+NAME                                READY   WARNINGS   KAFKA VERSION   METADATA VERSION
+kafka.kafka.strimzi.io/evenements   True               4.4.0           4.4-IV2
+
+NAME                                   DESIRED REPLICAS   ROLES                     NODEIDS
+kafkanodepool.kafka.strimzi.io/mixte   3                  ["controller","broker"]   [0,1,2]
+
+NAME                                          CLUSTER      PARTITIONS   REPLICATION FACTOR   READY
+kafkatopic.kafka.strimzi.io/annonce.publiee   evenements   3            3                    True
+kafkatopic.kafka.strimzi.io/exp.charge        evenements   3            3                    True
+
+NAME                                      CLUSTER      AUTHENTICATION   AUTHORIZATION   READY
+kafkauser.kafka.strimzi.io/banc           evenements   scram-sha-512    simple          True
+kafkauser.kafka.strimzi.io/intrus         evenements   scram-sha-512    simple          True
+kafkauser.kafka.strimzi.io/notification   evenements   scram-sha-512    simple          True
+kafkauser.kafka.strimzi.io/troc           evenements   scram-sha-512    simple          True
+
+NAME                                              READY   STATUS    RESTARTS   AGE
+pod/client-banc                                   1/1     Running   0          2s
+pod/client-intrus                                 1/1     Running   0          2s
+pod/client-notification                           1/1     Running   0          2s
+pod/client-troc                                   1/1     Running   0          2s
+pod/evenements-entity-operator-56946f7484-q6zcg   2/2     Running   0          27s
+pod/evenements-mixte-0                            1/1     Running   0          74s
+pod/evenements-mixte-1                            1/1     Running   0          74s
+pod/evenements-mixte-2                            1/1     Running   0          74s
+pod/strimzi-cluster-operator-fff8fc95-fws67       1/1     Running   0          2m59s

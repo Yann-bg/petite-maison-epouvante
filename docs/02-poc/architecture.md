@@ -41,7 +41,7 @@ Les schémas sont générés par [docs/schemas/generer.py](../schemas/generer.py
 | Identités | Keycloak (realm `epouvante`) | Comptes, rôles `MEMBRE` et `MODERATEUR`, émission des jetons | OIDC Authorization Code + PKCE ; JWT signés RS256 |
 | Frontend | Angular, servi par nginx | Interface accessible et bilingue | Aucun secret côté client (PKCE) ; conteneur non-root |
 | Service troc | Spring Boot 4, Java 25 | Annonces, modération automatique et manuelle, publication des événements | Resource server : signature, émetteur, audience et rôles du JWT vérifiés ; validation des entrées |
-| Broker | Choix issu de l'[expérimentation 01](../../experimentations/01-broker-messages.md) | Transport de `annonce.publiee` | Authentification des clients, droits par sujet |
+| Broker | Kafka 4.4 (KRaft, 3 nœuds), opéré par Strimzi ([EXP-01](../../experimentations/01-kafka.md), [ADR 004](../decisions/004-kafka-strimzi.md)) | Transport de `annonce.publiee`, conservé 7 jours | Listener unique TLS + SCRAM-SHA-512 ; un `KafkaUser` par service avec ACL minimales |
 | Service notification | Spring Boot 4, Java 25 | Centres d'intérêt, création et consultation des notifications | Resource server JWT ; un membre ne voit que ses notifications |
 | PostgreSQL × 2 | PostgreSQL, schéma géré par Flyway | Une base par service | Un utilisateur par base, sans droits sur l'autre ; secrets Kubernetes |
 | Observabilité | Prometheus, collecteur OpenTelemetry, Tempo, Grafana | Métriques, traces distribuées, tableaux de bord SLO | Namespace dédié |
@@ -55,7 +55,7 @@ Les schémas sont générés par [docs/schemas/generer.py](../schemas/generer.py
 | Authentification | OpenID Connect, Authorization Code + PKCE |
 | Frontend → API | REST/JSON, jeton `Authorization: Bearer` |
 | Services → Keycloak | HTTPS : récupération des clés publiques (JWKS), mises en cache |
-| Troc → notification | Asynchrone via le broker (AMQP ou protocole Kafka selon EXP-01) |
+| Troc → notification | Protocole Kafka sur TLS (SASL SCRAM-SHA-512), `acks=all` |
 | Services → PostgreSQL | JDBC |
 | Services → observabilité | OTLP (traces), scraping HTTP `/actuator/prometheus` (métriques) |
 
@@ -102,5 +102,5 @@ sequenceDiagram
 | 001 | Keycloak comme serveur d'identité | à rédiger |
 | 002 | Une base de données par service | à rédiger |
 | 003 | Communication par événements et transactional outbox | à rédiger |
-| 004 | Choix du broker (conclusion de l'expérimentation 01) | après EXP-01 |
+| 004 | [Kafka, opéré par Strimzi](../decisions/004-kafka-strimzi.md) | acceptée |
 | 005 | GitOps avec Argo CD | à rédiger |

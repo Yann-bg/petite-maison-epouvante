@@ -1,0 +1,8 @@
+# Exceptions Trivy : uniquement des écarts vérifiés et justifiés, relus en pull request.
+# Utilisé par le job « Infrastructure as Code » de .github/workflows/securite.yml.
+misconfigurations:
+  - id: KSV-0125
+    statement: >-
+      Registres approuvés par le projet : quay.io (images officielles Strimzi et Keycloak)
+      et ghcr.io (images du projet). La liste de confiance par défaut de Trivy ne les contient pas.
+      Le contrôle des registres et des signatures est assuré à l'admission par Kyverno.

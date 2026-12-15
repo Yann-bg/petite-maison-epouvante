@@ -148,7 +148,7 @@ jobs:
         run: |
           mkdir -p rapports
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" "$TRIVY_IMAGE" \
-            config --quiet --format sarif --output /repo/rapports/trivy-iac.sarif /repo
+            config --quiet --ignorefile /repo/.trivyignore.yaml --format sarif --output /repo/rapports/trivy-iac.sarif /repo
           echo "rapport=true" >> "$GITHUB_OUTPUT"
 
       - name: Publier dans GitHub Security
@@ -161,7 +161,7 @@ jobs:
       - name: Bloquer si mauvaise configuration HIGH ou CRITICAL
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" "$TRIVY_IMAGE" \
-            config --quiet --severity HIGH,CRITICAL --exit-code 1 /repo
+            config --quiet --ignorefile /repo/.trivyignore.yaml --severity HIGH,CRITICAL --exit-code 1 /repo
 
   langages:
     name: Langages à analyser
