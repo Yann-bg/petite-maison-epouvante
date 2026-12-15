@@ -225,7 +225,7 @@ def architecture_technique():
             pas=19)
     s.carte(495, 548, 220, 104, "Service troc", ["Spring Boot 4 · Java 25", "annonces · modération", "resource server JWT"],
             pas=19)
-    s.carte(795, 548, 220, 104, "Broker", ["sujet annonce.publiee", "livraison au moins 1 fois", "choix : KAFKA"],
+    s.carte(795, 548, 220, 104, "Kafka", ["Strimzi · KRaft", "3 nœuds · TLS + SCRAM", "ACL par service"],
             role="sarcelle", pas=19)
     s.carte(1095, 548, 220, 104, "Service notification", ["Spring Boot 4 · Java 25", "centres d'intérêt", "consommateur idempotent"],
             pas=19)

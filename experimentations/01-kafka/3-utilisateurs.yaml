@@ -1,0 +1,73 @@
+# Un utilisateur Kafka par service, avec le strict nécessaire (moindre privilège).
+# Strimzi génère pour chacun un Secret contenant le mot de passe et sasl.jaas.config.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: troc
+  namespace: exp-kafka
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      # Le service troc publie, et ne peut rien lire
+      - resource: { type: topic, name: annonce.publiee, patternType: literal }
+        operations: [Write, Describe]
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: notification
+  namespace: exp-kafka
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      # Le service notification lit, et ne peut rien publier
+      - resource: { type: topic, name: annonce.publiee, patternType: literal }
+        operations: [Read, Describe]
+      - resource: { type: group, name: notification, patternType: literal }
+        operations: [Read]
+---
+# Compte authentifié mais sans droit sur le topic métier : doit être refusé
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: intrus
+  namespace: exp-kafka
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource: { type: topic, name: exp.charge, patternType: literal }
+        operations: [Describe]
+---
+# Banc de mesure : droits limités au topic jetable exp.charge
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: banc
+  namespace: exp-kafka
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource: { type: topic, name: exp.charge, patternType: literal }
+        operations: [Write, Read, Describe]
+      - resource: { type: group, name: banc, patternType: literal }
+        operations: [Read]

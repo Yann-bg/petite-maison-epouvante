@@ -100,10 +100,10 @@
 <text x="511" y="642" class="cl" text-anchor="start">resource server JWT</text>
 <rect x="802" y="555" width="220" height="104" rx="3" fill="#0F7C80"/>
 <rect x="795" y="548" width="220" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
-<text x="811" y="580" class="ct" text-anchor="start">Broker</text>
-<text x="811" y="604" class="cl" text-anchor="start">sujet annonce.publiee</text>
-<text x="811" y="623" class="cl" text-anchor="start">livraison au moins 1 fois</text>
-<text x="811" y="642" class="cl" text-anchor="start">choix : EXP-01</text>
+<text x="811" y="580" class="ct" text-anchor="start">Kafka</text>
+<text x="811" y="604" class="cl" text-anchor="start">Strimzi · KRaft</text>
+<text x="811" y="623" class="cl" text-anchor="start">3 nœuds · TLS + SCRAM</text>
+<text x="811" y="642" class="cl" text-anchor="start">ACL par service</text>
 <rect x="1102" y="555" width="220" height="104" rx="3" fill="#B9B3AA"/>
 <rect x="1095" y="548" width="220" height="104" rx="3" fill="#F7F5F0" stroke="#1C1A1F" stroke-width="1.6"/>
 <text x="1111" y="580" class="ct" text-anchor="start">Service notification</text>
