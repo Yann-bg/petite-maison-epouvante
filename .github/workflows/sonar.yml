@@ -62,8 +62,18 @@ jobs:
         with:
           repertoire: ${{ steps.composants.outputs.repertoire }}
 
+      # Une seule action pour le premier service : les autres services Java partageront ces images
+      # (PostgreSQL, Kafka) ; une image propre à un service sera téléchargée par Testcontainers.
+      - if: steps.composants.outputs.java == 'true'
+        uses: ./.github/actions/images-testcontainers
+        with:
+          repertoire: ${{ steps.composants.outputs.repertoire }}
+
       - name: "Services Java : tests et couverture"
         if: steps.composants.outputs.java == 'true'
+        env:
+          # Ryuk (nettoyage des conteneurs) inutile sur un runner éphémère : une image de moins à télécharger
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: |
           for pom in services/*/pom.xml; do
             dossier=$(dirname "$pom")
