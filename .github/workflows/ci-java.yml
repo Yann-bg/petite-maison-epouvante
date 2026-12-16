@@ -66,6 +66,14 @@ jobs:
           path: ${{ env.REPERTOIRE }}/target/site/jacoco/
           retention-days: 14
 
+      # L'artefact porte le nom de son composant : le job Sonar ne peut pas se fier au dossier de
+      # téléchargement, car download-artifact ne crée pas de sous-dossier quand un seul artefact correspond.
+      - name: Marquer l'artefact Sonar
+        if: success() && hashFiles(format('{0}/target/site/jacoco/jacoco.xml', env.REPERTOIRE)) != ''
+        env:
+          COMPOSANT: ${{ inputs.service }}
+        run: printf '%s\n' "$COMPOSANT" > target/composant-sonar.txt
+
       # Repris par le job Sonar : couverture et classes compilées, sans relancer les tests.
       # Module sans code livré (keycloak) : rien à transmettre, Sonar compile ses tests lui-même.
       # (Avec test-classes seul, l'artefact aurait ce dossier pour racine et serait recopié au mauvais endroit.)
@@ -75,6 +83,7 @@ jobs:
         with:
           name: sonar-${{ inputs.service }}
           path: |
+            ${{ env.REPERTOIRE }}/target/composant-sonar.txt
             ${{ env.REPERTOIRE }}/target/classes/
             ${{ env.REPERTOIRE }}/target/test-classes/
             ${{ env.REPERTOIRE }}/target/site/jacoco/jacoco.xml

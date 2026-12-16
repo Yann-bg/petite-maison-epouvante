@@ -78,16 +78,33 @@ jobs:
           pattern: sonar-*
           path: artefacts
 
+      # Chaque artefact est repéré par son fichier composant-sonar.txt, pas par son dossier :
+      # download-artifact range les artefacts dans artefacts/<nom>/, SAUF quand un seul correspond
+      # au motif (PR qui ne modifie qu'un service) : il est alors décompressé directement dans artefacts/.
+      # Sans ce marqueur, la couverture était ignorée dans ce cas et la Quality Gate mesurait 0 %.
       - name: "Modules Java : reprendre les artefacts, compiler les autres"
         if: steps.composants.outputs.java == 'true'
+        env:
+          ARTEFACTS_ATTENDUS: ${{ inputs.artefacts-java }}
         run: |
+          declare -A racine
+          while IFS= read -r marqueur; do
+            nom=$(tr -cd 'a-z0-9-' < "$marqueur")
+            racine[$nom]=$(dirname "$marqueur")
+          done < <(find artefacts -name composant-sonar.txt 2>/dev/null)
+          if [ "$ARTEFACTS_ATTENDUS" = "true" ] && [ "${#racine[@]}" -eq 0 ]; then
+            echo "::error::Artefacts sonar-* attendus mais aucun composant-sonar.txt trouvé : la couverture serait perdue."
+            exit 1
+          fi
           for pom in services/*/pom.xml keycloak/pom.xml; do
             [ -f "$pom" ] || continue
             dossier=$(dirname "$pom")
             service=$(basename "$dossier")
-            if [ -d "artefacts/sonar-$service" ]; then
+            if [ -n "${racine[$service]:-}" ]; then
               mkdir -p "$dossier/target"
-              cp -r "artefacts/sonar-$service/." "$dossier/target/"
+              cp -r "${racine[$service]}/." "$dossier/target/"
+              test -f "$dossier/target/site/jacoco/jacoco.xml" \
+                || { echo "::error::$service : jacoco.xml absent de l'artefact"; exit 1; }
               echo "$service : couverture et classes reprises de « CI $service »"
             else
               echo "::group::$service : non modifié, compilation seule"
