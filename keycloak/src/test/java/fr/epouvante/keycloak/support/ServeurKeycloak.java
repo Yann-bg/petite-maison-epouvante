@@ -47,8 +47,8 @@ public final class ServeurKeycloak {
 
     private static GenericContainer<?> demarrer() {
         GenericContainer<?> conteneur = new GenericContainer<>(
-                // Même version qu'en développement et en cluster (keycloak/README.md). Écrite en clair : la CI
-                // pré-télécharge les images lues dans les DockerImageName.parse("…") (action images-testcontainers).
+                // Même version qu'en développement et en cluster (keycloak/README.md). Nom écrit en toutes
+                // lettres dans l'appel : l'action images-testcontainers de la CI le lit pour pré-télécharger l'image.
                 DockerImageName.parse("quay.io/keycloak/keycloak:26.8.3"))
             .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN)
             .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", MOT_DE_PASSE_ADMIN)

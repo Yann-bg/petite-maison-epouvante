@@ -37,6 +37,8 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 - **Reconstruction complète après chaque fusion** dans `dev` ou `main` : deux PR vertes séparément peuvent casser une fois réunies.
 - **Reconstruction complète chaque nuit**, sur la branche par défaut : de nouvelles CVE sont publiées sans que le code change, et Trivy les détecte.
 
+**Dépendances Maven.** La CI télécharge Maven et les dépendances depuis le miroir officiel de Maven Central chez Google, et se replie sur Maven Central s'il est injoignable. Maven Central limite le débit des adresses IP partagées des runners GitHub (HTTP 429), ce qui a fait échouer une PR dont le nouveau `pom.xml` invalidait le cache. Les sommes de contrôle sont vérifiées strictement (`--strict-checksums`) : un artefact altéré fait échouer le build (action `.github/actions/preparer-java`).
+
 **Sonar ne relance pas les tests.** Chaque job de service transmet sa couverture JaCoCo et ses classes compilées (artefact `sonar-<service>`, conservé 1 jour). Sonar les reprend et se contente de compiler les services non modifiés. Avant ce changement, toute la suite de tests tournait deux fois par PR. Le module `keycloak/` n'a pas de code livré, donc pas de couverture : Sonar compile seulement ses tests pour les analyser.
 
 ## Politique de tests
