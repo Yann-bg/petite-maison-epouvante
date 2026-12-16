@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import fr.epouvante.troc.support.Annonces;
 import fr.epouvante.troc.support.ClientApi;
 import fr.epouvante.troc.support.ConsommateurEspion;
+import fr.epouvante.troc.support.ContratAnnoncePubliee;
 import fr.epouvante.troc.support.IntegrationBase;
 import fr.epouvante.troc.support.JetonsSignes;
 import tools.jackson.databind.JsonNode;
@@ -61,6 +62,7 @@ class PublicationAnnonceIT extends IntegrationBase {
 
         ConsumerRecord<String, String> message = kafka.attendre(m -> id.equals(m.key()), Duration.ofSeconds(15)).orElseThrow();
         JsonNode evenement = json.readTree(message.value());
+        ContratAnnoncePubliee.verifier(json, evenement); // forme exacte du contrat partagé avec notification
         assertThat(evenement.get("idAnnonce").asString()).isEqualTo(id);
         assertThat(evenement.get("titre").asString()).isEqualTo("Figurine Orc édition festival");
         assertThat(evenement.get("categorie").asString()).isEqualTo("FIGURINES");

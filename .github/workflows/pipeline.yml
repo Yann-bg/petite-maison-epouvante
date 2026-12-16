@@ -1,21 +1,31 @@
 # =============================================================================
-# Chef d'orchestre de la CI/CD : seul workflow déclenché par les pull requests.
+# Chef d'orchestre de la CI/CD.
 #
-#   détection ─► ① CI troc · CI notification · CI frontend · Sécurité · Sonar · Lint
-#                                   │ (en parallèle)
-#                                   ▼
-#                               Verdict  ◄── seul contrôle exigé par la protection de branche
+#   détection ─► ① CI troc · CI notification · CI frontend · Sécurité · Lint  (en parallèle)
+#                       │ couverture et classes compilées (artefacts)
+#                       ▼
+#                  Qualité (Sonar)
+#                       ▼
+#                    Verdict  ◄── seul contrôle exigé par la protection de branche
+#
+# Microservices : sur une pull request, la CI d'un service ne tourne que si son dossier a changé.
+# Les services ne partagent aucun code ; leurs seuls points communs relancent tout :
+#   - .github/      la CI elle-même ;
+#   - contrats/     le contrat des événements, vérifié par le producteur ET le consommateur.
+# Après chaque fusion (push sur dev/main) et chaque nuit, tout est reconstruit : deux PR vertes
+# séparément peuvent casser ensemble, et de nouvelles CVE apparaissent sans changement de code.
 #
 # À venir : ② Images (build, Trivy, SBOM, signature Cosign) ► ③ DAST ZAP ► ④ Argo CD.
-#
-# Un composant absent (pas encore de pom.xml / package.json) est simplement ignoré :
-# le pipeline reste vert pendant que le dépôt se construit.
 # =============================================================================
 name: Pipeline
 
 on:
   pull_request:
     branches: [main, dev]
+  push:
+    branches: [main, dev]
+  schedule:
+    - cron: "0 2 * * *" # chaque nuit à 2 h UTC, sur la branche par défaut
   workflow_dispatch:
 
 # Moindre privilège par défaut ; chaque job n'obtient que les droits nécessaires
@@ -24,26 +34,55 @@ permissions:
 
 # Un nouveau push sur la même pull request annule l'exécution devenue inutile
 concurrency:
-  group: pipeline-${{ github.ref }}
+  group: pipeline-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   detection:
     name: Détection des composants
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       troc: ${{ steps.d.outputs.troc }}
       notification: ${{ steps.d.outputs.notification }}
       frontend: ${{ steps.d.outputs.frontend }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historique complet : comparaison avec la branche cible de la PR
+
+      # Un composant est construit s'il existe ET (événement hors PR, ou son dossier a changé,
+      # ou un élément commun a changé). La décision est écrite dans le résumé du run.
       - id: d
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
         run: |
-          {
-            echo "troc=$([ -f services/troc/pom.xml ] && echo true || echo false)"
-            echo "notification=$([ -f services/notification/pom.xml ] && echo true || echo false)"
-            echo "frontend=$([ -f frontend/package.json ] && echo true || echo false)"
-          } >> "$GITHUB_OUTPUT"
+          if [ "$EVENEMENT" = "pull_request" ]; then
+            git diff --name-only "origin/$BASE...HEAD" > modifies.txt
+          else
+            : > modifies.txt
+          fi
+          commun='^(\.github/|contrats/)'
+
+          decider() { # $1 composant, $2 dossier, $3 fichier qui prouve sa présence
+            if [ ! -f "$3" ]; then
+              echo "$1=false" >> "$GITHUB_OUTPUT"; echo "| $1 | ignoré | absent du dépôt |" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$EVENEMENT" != "pull_request" ]; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"; echo "| $1 | construit | $EVENEMENT : reconstruction complète |" >> "$GITHUB_STEP_SUMMARY"
+            elif grep -Eq "^$2/" modifies.txt; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"; echo "| $1 | construit | dossier $2/ modifié |" >> "$GITHUB_STEP_SUMMARY"
+            elif grep -Eq "$commun" modifies.txt; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"; echo "| $1 | construit | élément commun modifié (.github/ ou contrats/) |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$1=false" >> "$GITHUB_OUTPUT"; echo "| $1 | ignoré | non modifié par cette PR |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+
+          { echo "### Composants à construire"; echo; echo "| Composant | Décision | Raison |"; echo "|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
+          decider troc services/troc services/troc/pom.xml
+          decider notification services/notification services/notification/pom.xml
+          decider frontend frontend frontend/package.json
           cat "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
@@ -79,9 +118,15 @@ jobs:
       security-events: write # publier les rapports dans l'onglet Security
       actions: read          # requis par CodeQL sur un dépôt privé
 
+  # Après les CI de service : Sonar reprend leur couverture et leurs classes compilées au lieu de
+  # relancer tous les tests. Un service non modifié est seulement compilé (pas de nouveau code à couvrir).
   sonar:
     name: Qualité (Sonar)
+    needs: [ci-troc, ci-notification, ci-frontend]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/sonar.yml
+    with:
+      artefacts-java: ${{ needs.ci-troc.result == 'success' || needs.ci-notification.result == 'success' }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -96,7 +141,8 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Verdict : un seul contrôle à exiger dans la protection de branche.
-  # Échoue si un job a échoué ou a été annulé ; un composant ignoré (absent) est accepté.
+  # Échoue si un job a échoué ou a été annulé ; un composant ignoré (absent ou non modifié) est accepté.
+  # Sonar sauté parce qu'une CI de service a échoué : cette CI suffit à faire échouer le Verdict.
   # ---------------------------------------------------------------------------
   verdict:
     name: Verdict

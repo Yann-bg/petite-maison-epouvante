@@ -57,6 +57,18 @@ jobs:
           path: services/${{ inputs.service }}/target/site/jacoco/
           retention-days: 14
 
+      # Repris par le job Sonar : couverture et classes compilées, sans relancer les tests
+      - name: Transmettre à Sonar
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-${{ inputs.service }}
+          path: |
+            services/${{ inputs.service }}/target/classes/
+            services/${{ inputs.service }}/target/test-classes/
+            services/${{ inputs.service }}/target/site/jacoco/jacoco.xml
+          retention-days: 1
+
       - name: Conserver les rapports de tests en cas d'échec
         if: failure()
         uses: actions/upload-artifact@v7

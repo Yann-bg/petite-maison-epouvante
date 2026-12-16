@@ -6,14 +6,36 @@
 
 | # | Étape | Déclencheur | Bloquante | Workflow |
 |---|---|---|---|---|
-| 0 | Détection des composants présents | PR vers `dev` / `main` | — | `pipeline.yml` |
-| 1 | Build et tests unitaires, intégration, acceptation (par service) | PR | oui | `ci-java.yml`, `ci-frontend.yml` |
-| 1 | Secrets, dépendances, IaC, SAST | PR + chaque lundi | oui | `securite.yml` |
-| 1 | Quality Gate Sonar | PR | oui | `sonar.yml` |
+| 0 | Détection des composants à construire | PR vers `dev` / `main`, fusion (push), chaque nuit | — | `pipeline.yml` |
+| 1 | Build et tests unitaires, intégration, acceptation : **un job par service** | PR (service modifié), fusion, nuit | oui | `ci-java.yml`, `ci-frontend.yml` |
+| 1 | Secrets, dépendances, IaC, SAST | PR, fusion, nuit, chaque lundi | oui | `securite.yml` |
 | 1 | Lint des workflows | PR | oui | `pipeline.yml` |
+| 1 bis | Quality Gate Sonar (reprend la couverture des jobs de service) | après l'étape 1 | oui | `sonar.yml` |
 | 2 | Images : build, scan, SBOM, signature, publication GHCR | PR vers `main` | oui | *à venir* |
 | 3 | DAST OWASP ZAP sur l'application déployée | PR vers `main` | oui (alertes High) | *à venir* |
 | 4 | Déploiement GitOps (Argo CD synchronise `k8s/`) | fusion dans `main` | — | *à venir* |
+
+## Une CI par service (microservices)
+
+Chaque service a son propre job de CI (« CI troc », « CI notification »), construit sur le même modèle réutilisable (`ci-java.yml`, paramétré par le nom du service). Résultat, rapports et durée sont donc distincts par service.
+
+**Sur une pull request, seuls les services modifiés sont construits.** Les services ne partagent aucun code : modifier le troc ne peut pas casser le code du service notification. Leurs seuls points communs relancent tous les services :
+
+| Changement | Services construits | Raison |
+|---|---|---|
+| `services/<s>/…` | `<s>` seulement | Indépendance de construction et de livraison |
+| `contrats/…` | tous | Le contrat d'événement est vérifié par le producteur **et** le consommateur ([contrats/](../../contrats/README.md)) |
+| `.github/…` | tous | La CI elle-même a changé |
+| Documentation seule | aucun (Sonar, sécurité et Verdict tournent quand même) | Rien à compiler ni à tester |
+
+Le job « Détection des composants » écrit sa décision et sa raison dans le résumé du run GitHub Actions.
+
+**Filets de sécurité du filtrage.**
+- **Contrat testé des deux côtés** : le troc compare le message qu'il écrit réellement dans Kafka à `contrats/annonce.publiee/v1.json`, et le service notification lit ce même exemple. Une divergence casse le build du côté fautif.
+- **Reconstruction complète après chaque fusion** dans `dev` ou `main` : deux PR vertes séparément peuvent casser une fois réunies.
+- **Reconstruction complète chaque nuit**, sur la branche par défaut : de nouvelles CVE sont publiées sans que le code change, et Trivy les détecte.
+
+**Sonar ne relance pas les tests.** Chaque job de service transmet sa couverture JaCoCo et ses classes compilées (artefact `sonar-<service>`, conservé 1 jour). Sonar les reprend et se contente de compiler les services non modifiés. Avant ce changement, toute la suite de tests tournait deux fois par PR.
 
 ## Politique de tests
 
