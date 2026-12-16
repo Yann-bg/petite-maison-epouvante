@@ -1,0 +1,22 @@
+.file {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 52rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.refus {
+  border-top: 1px dashed var(--encre-douce);
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.refus textarea {
+  min-height: 6rem;
+}

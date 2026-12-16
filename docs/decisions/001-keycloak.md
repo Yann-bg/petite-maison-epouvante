@@ -53,7 +53,7 @@ Règles retenues (détail et justification de chaque réglage : [keycloak/README
 
 ## Conséquences
 
-- ✅ **Configuration prouvée** : 34 tests (« CI keycloak ») importent le fichier dans un Keycloak réel et rejouent la connexion d'un navigateur. Ils vérifient le format du jeton, les flux refusés, la politique de mots de passe et la force brute. Un contrôle par mutation a montré que chaque réglage clé est couvert par au moins un test.
+- ✅ **Configuration prouvée** : 36 tests (« CI keycloak ») importent le fichier dans un Keycloak réel et rejouent la connexion d'un navigateur. Ils vérifient le format du jeton, les flux refusés, la politique de mots de passe et la force brute. Un contrôle par mutation a montré que chaque réglage clé est couvert par au moins un test.
 - ✅ Les jetons passent la même validation que les services (Spring Security, mêmes règles), vérifiée dans les tests du realm.
 - ✅ Les évolutions (MFA, connexion Google ou Apple, back-office) sont des réglages du realm, sans code dans les services.
 - ✅ Une courte panne de Keycloak n'interrompt pas les requêtes : les services vérifient les jetons sans l'appeler, avec ses clés publiques gardées en cache. Les nouvelles connexions et les rafraîchissements échouent, donc au-delà de la durée d'un jeton (5 min) les membres doivent attendre son retour.

@@ -50,6 +50,8 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 | Intégration | API + PostgreSQL + broker réels et éphémères, vérification réelle des jetons, panne du broker | Testcontainers | Étape 1 | I1, I2 |
 | Configuration de sécurité | Realm Keycloak importé dans un Keycloak réel : jeton, flux refusés, mots de passe, force brute | Testcontainers, Spring Security (même validation que les services) | Étape 1 | I2 |
 | Acceptation | Critères d'acceptation du backlog, exécutés sans modification | Cucumber (Gherkin en français) | Étape 1 | I1 |
+| Composants d'interface | Pages Angular avec le vrai routeur et un faux serveur HTTP : requêtes émises, états de chargement, d'erreur et de vide, garde du rôle, jeton joint aux seules API | Vitest, `HttpTestingController`, `RouterTestingHarness` | Étape 1 | I1, I2 |
+| Accessibilité (ENF-07) | Audit WCAG 2.1 A/AA de chaque page (y compris avec erreurs affichées), contraste calculé de chaque paire de couleurs du thème, focus et titres de page | axe-core dans Vitest, calcul WCAG du contraste | Étape 1 | I1 |
 | Sécurité statique | Failles dans le code, dépendances, secrets, IaC | CodeQL, Trivy, Gitleaks | Étape 1 | I2 |
 | Sécurité dynamique | Failles à l'exécution (en-têtes, injections) | OWASP ZAP baseline | Étape 3 | I2 |
 | Bout en bout / smoke | Parcours complet sur l'environnement déployé | Script curl et jq | Après déploiement | I4 |

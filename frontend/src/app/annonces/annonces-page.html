@@ -1,0 +1,36 @@
+<header class="entete">
+  <h1 tabindex="-1">{{ langue.t('titre.annonces') }}</h1>
+  <p class="intro">{{ langue.t('annonces.intro') }}</p>
+
+  <form class="filtre" (submit)="filtrer($event, liste.value)">
+    <div>
+      <label for="categorie">{{ langue.t('annonces.filtre') }}</label>
+      <select id="categorie" #liste>
+        <option value="TOUTES" [selected]="categorieChoisie() === null">{{ libelleCategorie('TOUTES') }}</option>
+        @for (categorie of categories; track categorie) {
+          <option [value]="categorie" [selected]="categorie === categorieChoisie()">{{ libelleCategorie(categorie) }}</option>
+        }
+      </select>
+    </div>
+    <button type="submit">{{ langue.t('annonces.filtrer') }}</button>
+  </form>
+</header>
+
+@if (annonces.error()) {
+  <app-erreur-chargement (reessayer)="annonces.reload()" />
+} @else if (annonces.hasValue()) {
+  @let resultat = annonces.value();
+  @if (resultat.contenu.length === 0) {
+    <p class="vide">{{ langue.t('annonces.aucune') }}</p>
+  } @else {
+    <p class="compte">{{ langue.t('annonces.nombre', { nombre: resultat.total }) }}</p>
+    <ul class="liste-nue grille">
+      @for (annonce of resultat.contenu; track annonce.id) {
+        <li><app-etiquette-annonce [annonce]="annonce" /></li>
+      }
+    </ul>
+    <app-pagination [page]="resultat.page + 1" [pages]="resultat.pages" />
+  }
+} @else {
+  <p>{{ langue.t('app.chargement') }}</p>
+}
