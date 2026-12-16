@@ -1,7 +1,7 @@
 # =============================================================================
 # Chef d'orchestre de la CI/CD.
 #
-#   détection ─► ① CI troc · CI notification · CI frontend · Sécurité · Lint  (en parallèle)
+#   détection ─► ① CI troc · CI notification · CI keycloak · CI frontend · Sécurité · Lint  (en parallèle)
 #                       │ couverture et classes compilées (artefacts)
 #                       ▼
 #                  Qualité (Sonar)
@@ -12,6 +12,7 @@
 # Les services ne partagent aucun code ; leurs seuls points communs relancent tout :
 #   - .github/      la CI elle-même ;
 #   - contrats/     le contrat des événements, vérifié par le producteur ET le consommateur.
+# « CI keycloak » teste le realm versionné (keycloak/) sur un Keycloak réel : jetons, rôles, flux, mots de passe.
 # Après chaque fusion (push sur dev/main) et chaque nuit, tout est reconstruit : deux PR vertes
 # séparément peuvent casser ensemble, et de nouvelles CVE apparaissent sans changement de code.
 #
@@ -45,6 +46,7 @@ jobs:
     outputs:
       troc: ${{ steps.d.outputs.troc }}
       notification: ${{ steps.d.outputs.notification }}
+      keycloak: ${{ steps.d.outputs.keycloak }}
       frontend: ${{ steps.d.outputs.frontend }}
     steps:
       - uses: actions/checkout@v7
@@ -82,6 +84,7 @@ jobs:
           { echo "### Composants à construire"; echo; echo "| Composant | Décision | Raison |"; echo "|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
           decider troc services/troc services/troc/pom.xml
           decider notification services/notification services/notification/pom.xml
+          decider keycloak keycloak keycloak/pom.xml
           decider frontend frontend frontend/package.json
           cat "$GITHUB_OUTPUT"
 
@@ -104,6 +107,16 @@ jobs:
     with:
       service: notification
 
+  # Realm Keycloak : tests seulement (aucune image). Le dossier est passé à la place de services/<nom>.
+  ci-keycloak:
+    name: CI keycloak
+    needs: detection
+    if: needs.detection.outputs.keycloak == 'true'
+    uses: ./.github/workflows/ci-java.yml
+    with:
+      service: keycloak
+      repertoire: keycloak
+
   ci-frontend:
     name: CI frontend
     needs: detection
@@ -122,7 +135,7 @@ jobs:
   # relancer tous les tests. Un service non modifié est seulement compilé (pas de nouveau code à couvrir).
   sonar:
     name: Qualité (Sonar)
-    needs: [ci-troc, ci-notification, ci-frontend]
+    needs: [ci-troc, ci-notification, ci-keycloak, ci-frontend]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/sonar.yml
     with:
@@ -147,7 +160,7 @@ jobs:
   verdict:
     name: Verdict
     if: always()
-    needs: [detection, ci-troc, ci-notification, ci-frontend, securite, sonar, lint-pipeline]
+    needs: [detection, ci-troc, ci-notification, ci-keycloak, ci-frontend, securite, sonar, lint-pipeline]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les contrôles doivent être verts

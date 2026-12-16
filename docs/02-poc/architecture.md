@@ -38,7 +38,7 @@ Les schémas sont générés par [docs/schemas/generer.py](../schemas/generer.py
 | Composant | Technologie | Responsabilité | Sécurité |
 |---|---|---|---|
 | Ingress | Traefik + cert-manager | Point d'entrée unique, terminaison TLS, routage `/`, `/api/troc`, `/api/notifications` | TLS 1.3, HSTS, CSP, limitation de débit |
-| Identités | Keycloak (realm `epouvante`) | Comptes, rôles `MEMBRE` et `MODERATEUR`, émission des jetons | OIDC Authorization Code + PKCE ; JWT signés RS256 |
+| Identités | Keycloak 26.8 (realm `epouvante`, [versionné et testé](../../keycloak/README.md)) | Comptes, rôles `MEMBRE` et `MODERATEUR` (composite de `MEMBRE`), émission des jetons | OIDC Authorization Code + PKCE `S256` seulement ; JWT signés RS256, 5 min, une audience par service ; 12 caractères au moins, blocage temporaire après 5 échecs |
 | Frontend | Angular, servi par nginx | Interface accessible et bilingue | Aucun secret côté client (PKCE) ; conteneur non-root |
 | Service troc | Spring Boot 4, Java 25 | Annonces, modération automatique et manuelle, publication des événements | Resource server : signature, émetteur, audience et rôles du JWT vérifiés ; validation des entrées |
 | Broker | Kafka 4.4 (KRaft, 3 nœuds), opéré par Strimzi ([EXP-01](../../experimentations/01-kafka.md), [ADR 004](../decisions/004-kafka-strimzi.md)) | Transport de `annonce.publiee`, conservé 7 jours | Listener unique TLS + SCRAM-SHA-512 ; un `KafkaUser` par service avec ACL minimales |
@@ -99,7 +99,7 @@ sequenceDiagram
 
 | ADR | Décision | Statut |
 |---|---|---|
-| 001 | Keycloak comme serveur d'identité | à rédiger |
+| 001 | [Keycloak comme serveur d'identité](../decisions/001-keycloak.md) | acceptée |
 | 002 | Une base de données par service | à rédiger |
 | 003 | [Communication par événements et transactional outbox](../decisions/003-evenements-outbox.md) | acceptée |
 | 004 | [Kafka, opéré par Strimzi](../decisions/004-kafka-strimzi.md) | acceptée |

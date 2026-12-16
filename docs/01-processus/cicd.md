@@ -8,6 +8,7 @@
 |---|---|---|---|---|
 | 0 | Détection des composants à construire | PR vers `dev` / `main`, fusion (push), chaque nuit | — | `pipeline.yml` |
 | 1 | Build et tests unitaires, intégration, acceptation : **un job par service** | PR (service modifié), fusion, nuit | oui | `ci-java.yml`, `ci-frontend.yml` |
+| 1 | Tests du realm Keycloak sur un Keycloak réel (« CI keycloak ») | PR (`keycloak/` modifié), fusion, nuit | oui | `ci-java.yml` |
 | 1 | Secrets, dépendances, IaC, SAST | PR, fusion, nuit, chaque lundi | oui | `securite.yml` |
 | 1 | Lint des workflows | PR | oui | `pipeline.yml` |
 | 1 bis | Quality Gate Sonar (reprend la couverture des jobs de service) | après l'étape 1 | oui | `sonar.yml` |
@@ -24,6 +25,7 @@ Chaque service a son propre job de CI (« CI troc », « CI notification »), co
 | Changement | Services construits | Raison |
 |---|---|---|
 | `services/<s>/…` | `<s>` seulement | Indépendance de construction et de livraison |
+| `keycloak/…` | « CI keycloak » seulement | Le realm a ses propres tests ([keycloak/](../../keycloak/README.md)) ; les services vérifient déjà les jetons qu'ils reçoivent |
 | `contrats/…` | tous | Le contrat d'événement est vérifié par le producteur **et** le consommateur ([contrats/](../../contrats/README.md)) |
 | `.github/…` | tous | La CI elle-même a changé |
 | Documentation seule | aucun (Sonar, sécurité et Verdict tournent quand même) | Rien à compiler ni à tester |
@@ -35,7 +37,9 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 - **Reconstruction complète après chaque fusion** dans `dev` ou `main` : deux PR vertes séparément peuvent casser une fois réunies.
 - **Reconstruction complète chaque nuit**, sur la branche par défaut : de nouvelles CVE sont publiées sans que le code change, et Trivy les détecte.
 
-**Sonar ne relance pas les tests.** Chaque job de service transmet sa couverture JaCoCo et ses classes compilées (artefact `sonar-<service>`, conservé 1 jour). Sonar les reprend et se contente de compiler les services non modifiés. Avant ce changement, toute la suite de tests tournait deux fois par PR.
+**Dépendances Maven.** La CI télécharge Maven et les dépendances depuis le miroir officiel de Maven Central chez Google, et se replie sur Maven Central s'il est injoignable. Maven Central limite le débit des adresses IP partagées des runners GitHub (HTTP 429), ce qui a fait échouer une PR dont le nouveau `pom.xml` invalidait le cache. Les sommes de contrôle sont vérifiées strictement (`--strict-checksums`) : un artefact altéré fait échouer le build (action `.github/actions/preparer-java`).
+
+**Sonar ne relance pas les tests.** Chaque job de service transmet sa couverture JaCoCo et ses classes compilées (artefact `sonar-<service>`, conservé 1 jour). Sonar les reprend et se contente de compiler les services non modifiés. Avant ce changement, toute la suite de tests tournait deux fois par PR. Le module `keycloak/` n'a pas de code livré, donc pas de couverture : Sonar compile seulement ses tests pour les analyser.
 
 ## Politique de tests
 
@@ -44,6 +48,7 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 | Unitaires | Règles métier (modération, correspondance des centres d'intérêt) | JUnit 5, AssertJ, Mockito / Vitest | Étape 1 | I1 |
 | Tranche web | Contrat HTTP : codes de réponse, 401/403, validation, format des erreurs | `@WebMvcTest`, Spring Security Test | Étape 1 | I1, I2 |
 | Intégration | API + PostgreSQL + broker réels et éphémères, vérification réelle des jetons, panne du broker | Testcontainers | Étape 1 | I1, I2 |
+| Configuration de sécurité | Realm Keycloak importé dans un Keycloak réel : jeton, flux refusés, mots de passe, force brute | Testcontainers, Spring Security (même validation que les services) | Étape 1 | I2 |
 | Acceptation | Critères d'acceptation du backlog, exécutés sans modification | Cucumber (Gherkin en français) | Étape 1 | I1 |
 | Sécurité statique | Failles dans le code, dépendances, secrets, IaC | CodeQL, Trivy, Gitleaks | Étape 1 | I2 |
 | Sécurité dynamique | Failles à l'exécution (en-têtes, injections) | OWASP ZAP baseline | Étape 3 | I2 |

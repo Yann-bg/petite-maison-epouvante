@@ -16,11 +16,21 @@ runs:
     - name: Télécharger les images avec nouvel essai
       shell: bash
       working-directory: ${{ inputs.repertoire }}
-      # Source unique : les images sont lues dans les DockerImageName.parse("...") du code de test,
+      # Source unique : les images sont lues dans les appels DockerImageName.parse du code de test,
       # aucune liste à tenir à jour. Test*Application (lancement local avec Grafana) est exclu.
+      # Une chaîne qui n'a pas la forme d'une référence d'image (texte d'un commentaire, par exemple)
+      # est écartée avec un avertissement : seule une vraie image injoignable fait échouer l'étape.
       run: |
-        mapfile -t images < <(grep -rhoP 'DockerImageName\.parse\("\K[^"]+' src/test/java \
+        mapfile -t trouvees < <(grep -rhoP 'DockerImageName\.parse\("\K[^"]+' src/test/java \
           --exclude='Test*Application.java' | sort -u)
+        images=()
+        for candidate in "${trouvees[@]}"; do
+          if [[ "$candidate" =~ ^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[a-f0-9]{64})?$ ]]; then
+            images+=("$candidate")
+          else
+            echo "::warning::« $candidate » n'est pas une référence d'image : ignoré"
+          fi
+        done
         for image in "${images[@]}"; do
           for essai in 1 2 3 4 5; do
             docker pull --quiet "$image" && break
