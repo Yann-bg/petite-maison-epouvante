@@ -91,6 +91,12 @@ class RealmEpouvanteIT {
             assertThat(identite.get("preferred_username").asString()).isEqualTo(identifiant);
             assertThat(identite.get("aud").asString()).isEqualTo(ServeurKeycloak.CLIENT_FRONTEND);
         }
+
+        @Test
+        @DisplayName("le jeton d'identité porte les rôles : l'interface décide seule de l'affichage (userinfo ne les a pas)")
+        void leJetonDIdentitePorteLesRoles() {
+            assertThat(textes(revendications(jetons.identite()).at("/realm_access/roles"))).containsExactly("MEMBRE");
+        }
     }
 
     @Nested
@@ -113,6 +119,18 @@ class RealmEpouvanteIT {
             JsonNode acces = revendications(NavigateurOidc.connexion(identifiant, motDePasse).acces());
 
             assertThat(textes(acces.at("/realm_access/roles"))).containsExactlyInAnyOrder("MEMBRE", "MODERATEUR");
+        }
+
+        @Test
+        @DisplayName("le jeton d'identité d'un modérateur porte MODERATEUR : l'interface affiche la modération")
+        void leJetonDIdentiteDuModerateur() {
+            String identifiant = identifiantAleatoire("modo");
+            String motDePasse = motDePasseAleatoire();
+            ServeurKeycloak.attribuerRole(ServeurKeycloak.creerCompte(identifiant, motDePasse), "MODERATEUR");
+
+            JsonNode identite = revendications(NavigateurOidc.connexion(identifiant, motDePasse).identite());
+
+            assertThat(textes(identite.at("/realm_access/roles"))).containsExactlyInAnyOrder("MEMBRE", "MODERATEUR");
         }
     }
 

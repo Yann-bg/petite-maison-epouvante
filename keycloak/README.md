@@ -129,6 +129,7 @@ cd keycloak
 | Groupe | Ce qui est vérifié |
 |---|---|
 | Jeton d'accès | Émetteur ; audiences `troc` et `notification` ; `sub` ; un nouveau compte n'a que `MEMBRE` ; ni e-mail, ni nom, ni pseudonyme ; durée de 5 minutes ; pseudonyme dans le jeton d'identité seulement |
+| Jeton d'identité | Porte `realm_access.roles` (`MEMBRE` pour un membre, `MEMBRE` et `MODERATEUR` pour un modérateur) : l'interface lit les rôles **dans le jeton d'identité**, car `userinfo` ne les fournit pas (`userinfo.token.claim: false`) |
 | Modérateur | `MODERATEUR` donne aussi `MEMBRE`, **même quand le rôle par défaut est retiré** |
 | Validation par les services | Le jeton passe la **même validation que les services** (Spring Security : `NimbusJwtDecoder`, RS256 via JWKS, émetteur, audience), pour `troc` et pour `notification` ; un jeton d'identité est refusé |
 | Client `epouvante-frontend` | Sans PKCE : refus ; PKCE `plain` : refus ; flux implicite : refus ; adresse de retour non déclarée : refus **sans redirection** ; code présenté avec un autre vérificateur : `invalid_grant` ; code rejoué : `invalid_grant` ; flux `password` : `unauthorized_client` ; `admin-cli` : `invalid_client` |
@@ -136,9 +137,9 @@ cd keycloak
 | Mots de passe | 11 caractères, vide, espaces, plus de 128, égal à l'identifiant, égal à l'e-mail, déjà utilisé : refus ; 12 caractères : accepté |
 | Force brute | Après 5 échecs, le bon mot de passe est refusé et Keycloak signale le compte bloqué, mais la page affiche **le même message** qu'un mauvais mot de passe ; un compte témoin sans échec n'est pas bloqué |
 
-34 tests (5 sans Docker, 29 sur Keycloak réel), environ 40 s en plus du démarrage du conteneur.
+36 tests (5 sans Docker, 31 sur Keycloak réel), environ 40 s en plus du démarrage du conteneur.
 
-**Contrôle par mutation.** Six réglages ont été dégradés dans une copie du fichier, puis la suite relancée :
+**Contrôle par mutation.** Sept réglages ont été dégradés dans une copie du fichier, puis la suite relancée :
 
 | Mutation | Test qui échoue |
 |---|---|
@@ -148,6 +149,7 @@ cd keycloak
 | Protection contre la force brute désactivée | `blocageApresCinqEchecs` |
 | Rotation du jeton de rafraîchissement désactivée | `rotationDuJetonDeRafraichissement` |
 | `MODERATEUR` non composite | `unModerateurEstAussiMembre`, **après correction du test** |
+| Rôles retirés du jeton d'identité (`id.token.claim: false`) | `leJetonDIdentitePorteLesRoles`, `leJetonDIdentiteDuModerateur` |
 
 La dernière mutation n'était d'abord pas détectée. Le compte modérateur de test recevait `MEMBRE` par son rôle par défaut, et le test passait même sans composite. Le test retire désormais le rôle par défaut avant de vérifier.
 

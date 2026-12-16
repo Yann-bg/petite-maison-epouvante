@@ -1,0 +1,54 @@
+<h1 tabindex="-1">{{ langue.t('titre.moderation') }}</h1>
+<p class="intro">{{ langue.t('moderation.intro') }}</p>
+
+@if (alerte(); as cle) {
+  <div class="alerte" role="alert"><p>{{ langue.t(cle) }}</p></div>
+} @else if (succes(); as message) {
+  <p class="succes">{{ message }}</p>
+}
+
+@if (file.error()) {
+  <app-erreur-chargement (reessayer)="file.reload()" />
+} @else if (file.hasValue()) {
+  @let resultat = file.value();
+  @if (resultat.contenu.length === 0) {
+    <p>{{ langue.t('moderation.aucune') }}</p>
+  } @else {
+    <ul class="liste-nue file">
+      @for (annonce of resultat.contenu; track annonce.id) {
+        <li>
+          <app-etiquette-annonce [annonce]="annonce" [lien]="false" [complete]="true">
+            @if (enRefus() === annonce.id) {
+              <form class="refus" (submit)="confirmerRefus($event, annonce)" novalidate>
+                <label [for]="'motif-' + annonce.id">{{ langue.t('moderation.motif') }}</label>
+                <p class="aide" [id]="'motif-aide-' + annonce.id">{{ langue.t('moderation.motifAide') }}</p>
+                <textarea [id]="'motif-' + annonce.id" aria-required="true" [value]="motif()" (input)="saisirMotif($event)"
+                  [attr.aria-invalid]="erreurMotif() !== null"
+                  [attr.aria-describedby]="'motif-aide-' + annonce.id + (erreurMotif() ? ' motif-erreur-' + annonce.id : '')"></textarea>
+                @if (erreurMotif(); as message) {
+                  <p class="erreur" [id]="'motif-erreur-' + annonce.id">{{ langue.t('erreur.prefixe', { message }) }}</p>
+                }
+                <div class="actions">
+                  <button type="submit" [disabled]="envoi()">{{ langue.t('moderation.confirmerRefus') }}</button>
+                  <button type="button" class="secondaire" (click)="annulerRefus(annonce)">{{ langue.t('moderation.annuler') }}</button>
+                </div>
+              </form>
+            } @else {
+              <div class="actions">
+                <button type="button" [disabled]="envoi()" (click)="valider(annonce)">
+                  {{ langue.t('moderation.valider', { titre: annonce.titre }) }}
+                </button>
+                <button type="button" class="secondaire" [id]="'refuser-' + annonce.id" [disabled]="envoi()" (click)="ouvrirRefus(annonce)">
+                  {{ langue.t('moderation.refuser', { titre: annonce.titre }) }}
+                </button>
+              </div>
+            }
+          </app-etiquette-annonce>
+        </li>
+      }
+    </ul>
+    <app-pagination [page]="resultat.page + 1" [pages]="resultat.pages" />
+  }
+} @else {
+  <p>{{ langue.t('app.chargement') }}</p>
+}

@@ -1,0 +1,116 @@
+<h1 tabindex="-1">{{ langue.t('titre.proposer') }}</h1>
+
+@if (creee(); as annonce) {
+  <div class="succes" tabindex="-1" #confirmation>
+    @if (annonce.statut === 'PUBLIEE') {
+      <p>{{ langue.t('proposer.publiee') }}</p>
+      <p><a [routerLink]="['/annonces', annonce.id]">{{ langue.t('proposer.voir') }}</a></p>
+    } @else {
+      <p>{{ langue.t('proposer.aVerifier') }}</p>
+    }
+    <button type="button" class="secondaire" (click)="recommencer()">{{ langue.t('proposer.autre') }}</button>
+  </div>
+} @else {
+  <p class="intro">{{ langue.t('proposer.intro') }}</p>
+  <p class="aide">{{ langue.t('proposer.obligatoires') }}</p>
+
+  @if (alerte() === 'session') {
+    <div class="alerte" role="alert">
+      <p>{{ langue.t('session.expiree') }}</p>
+      <button type="button" class="secondaire" (click)="session.connecter()">{{ langue.t('session.connexion') }}</button>
+    </div>
+  } @else if (alerte() === 'panne') {
+    <div class="alerte" role="alert"><p>{{ langue.t('app.erreur') }}</p></div>
+  }
+
+  @if (resume().length > 0) {
+    <div id="resume-erreurs" class="alerte" tabindex="-1" #resumeErreurs>
+      <h2>{{ langue.t('proposer.erreurs', { nombre: resume().length }) }}</h2>
+      <ul>
+        @for (e of resume(); track e.champ) {
+          <li><a [href]="'#' + e.ancre">{{ libelle('proposer.' + e.champ) }} : {{ e.message }}</a></li>
+        }
+      </ul>
+    </div>
+  }
+
+  <form [formGroup]="formulaire" (submit)="envoyer($event)" novalidate>
+    <div class="champ">
+      <label for="titre">{{ langue.t('proposer.titre') }} <span aria-hidden="true">*</span></label>
+      <p class="aide" id="titre-aide">{{ langue.t('proposer.titreAide') }}</p>
+      <input id="titre" type="text" formControlName="titre" autocomplete="off" aria-required="true"
+        [attr.aria-invalid]="erreur('titre') !== null" [attr.aria-describedby]="decrit('titre')" />
+      @if (erreur('titre'); as message) {
+        <p class="erreur" id="titre-erreur">{{ langue.t('erreur.prefixe', { message }) }}</p>
+      }
+    </div>
+
+    <div class="champ">
+      <label for="description">{{ langue.t('proposer.description') }} <span aria-hidden="true">*</span></label>
+      <p class="aide" id="description-aide">{{ langue.t('proposer.descriptionAide') }}</p>
+      <textarea id="description" formControlName="description" aria-required="true"
+        [attr.aria-invalid]="erreur('description') !== null" [attr.aria-describedby]="decrit('description')"></textarea>
+      @if (erreur('description'); as message) {
+        <p class="erreur" id="description-erreur">{{ langue.t('erreur.prefixe', { message }) }}</p>
+      }
+    </div>
+
+    <fieldset class="champ" [attr.aria-describedby]="decrit('type', false)">
+      <legend>{{ langue.t('proposer.type') }} <span aria-hidden="true">*</span></legend>
+      <div class="choix">
+        @for (type of types; track type) {
+          <div class="radio">
+            <input type="radio" [id]="'type-' + type" formControlName="type" [value]="type" aria-required="true"
+              [attr.aria-invalid]="erreur('type') !== null" />
+            <label [for]="'type-' + type">{{ libelle('type.' + type) }}</label>
+          </div>
+        }
+      </div>
+      @if (erreur('type'); as message) {
+        <p class="erreur" id="type-erreur">{{ langue.t('erreur.prefixe', { message }) }}</p>
+      }
+    </fieldset>
+
+    <div class="champ">
+      <label for="categorie">{{ langue.t('proposer.categorie') }} <span aria-hidden="true">*</span></label>
+      <select id="categorie" formControlName="categorie" aria-required="true"
+        [attr.aria-invalid]="erreur('categorie') !== null" [attr.aria-describedby]="decrit('categorie', false)">
+        <option value="">{{ langue.t('proposer.choisir') }}</option>
+        @for (categorie of categories; track categorie) {
+          <option [value]="categorie">{{ libelle('categorie.' + categorie) }}</option>
+        }
+      </select>
+      @if (erreur('categorie'); as message) {
+        <p class="erreur" id="categorie-erreur">{{ langue.t('erreur.prefixe', { message }) }}</p>
+      }
+    </div>
+
+    <div class="champ">
+      <label for="etat">{{ langue.t('proposer.etat') }} <span aria-hidden="true">*</span></label>
+      <select id="etat" formControlName="etat" aria-required="true"
+        [attr.aria-invalid]="erreur('etat') !== null" [attr.aria-describedby]="decrit('etat', false)">
+        <option value="">{{ langue.t('proposer.choisir') }}</option>
+        @for (etat of etats; track etat) {
+          <option [value]="etat">{{ libelle('etat.' + etat) }}</option>
+        }
+      </select>
+      @if (erreur('etat'); as message) {
+        <p class="erreur" id="etat-erreur">{{ langue.t('erreur.prefixe', { message }) }}</p>
+      }
+    </div>
+
+    @if (formulaire.controls.type.value === 'ECHANGE') {
+      <div class="champ">
+        <label for="contrepartie">{{ langue.t('proposer.contrepartie') }}</label>
+        <p class="aide" id="contrepartie-aide">{{ langue.t('proposer.contrepartieAide') }}</p>
+        <input id="contrepartie" type="text" formControlName="contrepartie" autocomplete="off"
+          [attr.aria-invalid]="erreur('contrepartie') !== null" [attr.aria-describedby]="decrit('contrepartie')" />
+        @if (erreur('contrepartie'); as message) {
+          <p class="erreur" id="contrepartie-erreur">{{ langue.t('erreur.prefixe', { message }) }}</p>
+        }
+      </div>
+    }
+
+    <button type="submit" [disabled]="envoi()">{{ langue.t(envoi() ? 'proposer.envoi' : 'proposer.envoyer') }}</button>
+  </form>
+}
