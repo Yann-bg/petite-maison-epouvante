@@ -1,0 +1,7 @@
+# Contexte de construction minimal : ni artefacts locaux, ni fichiers de l'IDE
+target/
+*.iml
+.idea/
+.vscode/
+README.md
+Dockerfile
