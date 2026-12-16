@@ -109,6 +109,8 @@ Mesures relevées avec `curl` sur l'image construite :
 | Cache | `index.html` : `no-cache` ; fichiers à empreinte : un an, `immutable` ; `config.json` : `no-store` |
 | Intégrité | Attribut `integrity` (SHA-384) sur chaque script et feuille de style, y compris les modules chargés à la demande (`importmap`) |
 | Utilisateur | `uid=101(nginx)` |
+| Fichiers servis | Propriété de root, en lecture seule : `touch index.html` est refusé au processus nginx |
+| Construction | `npm ci --ignore-scripts` (aucun script d'installation de paquet exécuté) ; CLI Angular du lockfile appelée directement, sans `npx` |
 
 HSTS est posé par Traefik, qui termine TLS.
 

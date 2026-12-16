@@ -40,7 +40,12 @@ function lireEmetteur(valeur: unknown): string {
   if (adresse.protocol !== 'https:' && !(adresse.protocol === 'http:' && local)) {
     throw new Error('config.json : « keycloak.emetteur » doit être en HTTPS (HTTP toléré pour localhost)');
   }
-  return valeur.replace(/\/+$/, '');
+  // Barres finales retirées sans expression régulière (aucun retour arrière possible)
+  let fin = valeur.length;
+  while (fin > 0 && valeur[fin - 1] === '/') {
+    fin--;
+  }
+  return valeur.slice(0, fin);
 }
 
 function estObjet(valeur: unknown): valeur is Record<string, unknown> {

@@ -9,14 +9,16 @@
 FROM node:26-alpine3.24 AS build
 WORKDIR /build
 
-# Dépendances d'abord : couche mise en cache tant que le lockfile ne change pas
+# Dépendances d'abord : couche mise en cache tant que le lockfile ne change pas.
+# --ignore-scripts : aucun script d'installation d'un paquet n'est exécuté (chaîne d'approvisionnement)
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --ignore-scripts --no-audit --no-fund
 
 COPY angular.json tsconfig.json tsconfig.app.json ./
 COPY public/ public/
 COPY src/ src/
-RUN npx ng build \
+# CLI locale du lockfile, appelée directement : npx pourrait télécharger un paquet absent
+RUN node node_modules/@angular/cli/bin/ng.js build \
  && rm dist/frontend/browser/config.json
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24
@@ -26,9 +28,10 @@ USER root
 RUN apk upgrade --no-cache
 USER 101
 
-COPY --chown=101:101 nginx/entetes-securite.conf /etc/nginx/entetes-securite.conf
-COPY --chown=101:101 nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build --chown=101:101 /build/dist/frontend/browser/ /usr/share/nginx/html/
+# Fichiers appartenant à root, en lecture seule pour nginx : le processus servi ne peut pas les modifier
+COPY nginx/entetes-securite.conf /etc/nginx/entetes-securite.conf
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /build/dist/frontend/browser/ /usr/share/nginx/html/
 
 EXPOSE 8080
 

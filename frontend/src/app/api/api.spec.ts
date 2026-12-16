@@ -31,7 +31,7 @@ describe('clients d’API', () => {
 
     it('encode l’identifiant dans le chemin (pas de traversée de chemin)', () => {
       TestBed.inject(TrocApi).annonce('../moderation/annonces').subscribe();
-      serveur.expectOne('/api/troc/annonces/..%2Fmoderation%2Fannonces');
+      expect(serveur.expectOne('/api/troc/annonces/..%2Fmoderation%2Fannonces').request.method).toBe('GET');
     });
 
     it('propose une annonce sans contrepartie vide', () => {
