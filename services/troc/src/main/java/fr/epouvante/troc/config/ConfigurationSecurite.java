@@ -57,6 +57,10 @@ public class ConfigurationSecurite {
                 .requestMatchers(HttpMethod.GET, "/api/troc/annonces", "/api/troc/annonces/*").permitAll()
                 // US-02 : publication réservée aux membres
                 .requestMatchers(HttpMethod.POST, "/api/troc/annonces").hasRole("MEMBRE")
+                // US-04 : file de modération et décisions réservées aux modérateurs
+                .requestMatchers(HttpMethod.GET, "/api/troc/moderation/annonces").hasRole("MODERATEUR")
+                .requestMatchers(HttpMethod.POST, "/api/troc/moderation/annonces/*/validation",
+                    "/api/troc/moderation/annonces/*/refus").hasRole("MODERATEUR")
                 // Réponses d'erreur générées par Spring (400, 404...) après le contrôle d'accès
                 .requestMatchers("/error").permitAll()
                 .anyRequest().denyAll())

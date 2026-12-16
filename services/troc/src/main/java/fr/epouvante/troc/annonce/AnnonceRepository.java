@@ -14,4 +14,6 @@ public interface AnnonceRepository extends JpaRepository<Annonce, UUID> {
     Page<Annonce> findByStatutAndCategorie(StatutAnnonce statut, Categorie categorie, Pageable page);
 
     Optional<Annonce> findByIdAndStatut(UUID id, StatutAnnonce statut);
+
+    long countByStatut(StatutAnnonce statut);
 }

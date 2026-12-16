@@ -1,10 +1,10 @@
 # Service troc
 
-Annonces de troc (échange ou don) entre membres, modération automatique, publication de l'événement `annonce.publiee`.
+Annonces de troc (échange ou don) entre membres, modération automatique puis manuelle, publication de l'événement `annonce.publiee`.
 
 | | |
 |---|---|
-| Stories | [US-01](../../docs/02-poc/backlog.md#us-01--consulter-les-annonces-publiées) consultation publique, [US-02](../../docs/02-poc/backlog.md#us-02--proposer-un-goodie) publication, [US-03](../../docs/02-poc/backlog.md#us-03--modération-automatique) modération automatique |
+| Stories | [US-01](../../docs/02-poc/backlog.md#us-01--consulter-les-annonces-publiées) consultation publique, [US-02](../../docs/02-poc/backlog.md#us-02--proposer-un-goodie) publication, [US-03](../../docs/02-poc/backlog.md#us-03--modération-automatique) modération automatique, [US-04](../../docs/02-poc/backlog.md#us-04--traiter-la-file-de-modération) file de modération |
 | Exigences | EF-06, EF-10, EF-15, ENF-01, ENF-02, ENF-05, ENF-09 ([exigences](../../docs/02-poc/exigences.md)) |
 | Pile | Java 25, Spring Boot 4.2 (Web MVC, Security, Data JPA, Kafka, Actuator, OpenTelemetry), PostgreSQL 18 + Flyway, Kafka 4.4 |
 | Décisions | [ADR 003](../../docs/decisions/003-evenements-outbox.md) événements et outbox, [ADR 004](../../docs/decisions/004-kafka-strimzi.md) Kafka et Strimzi |
@@ -13,9 +13,10 @@ Annonces de troc (échange ou don) entre membres, modération automatique, publi
 
 ```
 fr.epouvante.troc
-├── annonce               domaine : Annonce, statuts, catégories, ServiceAnnonces (cas d'utilisation)
+├── annonce               domaine : Annonce (cycle de vie, décision du modérateur), statuts, catégories,
+│   │                     ServiceAnnonces (cas d'utilisation)
 │   ├── moderation        DetecteurCoordonnees (ENF-02), ModerationAutomatique (US-03)
-│   └── api               AnnonceController, validation, DTO (contrat HTTP)
+│   └── api               AnnonceController, ModerationController (US-04), validation, DTO (contrat HTTP)
 ├── evenement             EvenementAnnoncePubliee (contrat Kafka, version 1)
 ├── outbox                Outbox, RelaisOutbox, PropagationTrace (transactional outbox)
 ├── securite              ConvertisseurRolesKeycloak (rôles du realm → rôles Spring)
@@ -74,9 +75,47 @@ Location: https://…/api/troc/annonces/0b9c…
 
 L'auteur n'apparaît jamais dans les réponses publiques (minimisation des données). Il est lu dans le jeton (`sub`), jamais dans le corps de la requête.
 
+### File de modération (US-04)
+
+Base : `/api/troc/moderation/annonces`, réservée au rôle `MODERATEUR`. Le modérateur est toujours celui du jeton (`sub`).
+
+| Méthode | Chemin | Réponses |
+|---|---|---|
+| `GET` | `/api/troc/moderation/annonces?page=0&taille=20` | `200` annonces `A_VERIFIER`, **plus anciennes d'abord** (premières arrivées, premières traitées) ; `400` `taille` hors 1..50, `page` < 0 |
+| `POST` | `/api/troc/moderation/annonces/{id}/validation` | `200` `{"id": "…", "statut": "PUBLIEE"}`, l'événement `annonce.publiee` est émis |
+| `POST` | `/api/troc/moderation/annonces/{id}/refus` | `200` `{"id": "…", "statut": "REFUSEE"}` ; `400` motif absent, vide ou de plus de 500 caractères |
+
+Erreurs communes : `401` sans jeton valide (y compris une écriture sans jeton, voir CSRF), `403` sans le rôle `MODERATEUR`, `400` identifiant mal formé, et :
+
+| Cas | Réponse | `title` |
+|---|---|---|
+| Annonce inexistante | `404` | `annonce introuvable` |
+| Annonce qui n'est pas (ou plus) `A_VERIFIER` : déjà validée, refusée, publiée automatiquement | `409`, avec le statut actuel (`"statut": "REFUSEE"`) | `annonce déjà traitée` |
+| Deux modérateurs décident en même temps : le second est refusé par le verrouillage optimiste (`@Version`) | `409` | `annonce déjà traitée` |
+| Le modérateur est l'auteur de l'annonce | `403` | `auto-modération interdite` |
+
+```http
+POST /api/troc/moderation/annonces/0b9c…/refus
+Authorization: Bearer <jeton d'accès d'un modérateur>
+Content-Type: application/json
+
+{"motif": "objet interdit"}
+```
+
+La file montre tout le contenu à juger (titre, description, type, catégorie, état, contrepartie, date de proposition), **sans l'auteur** : le modérateur juge le contenu, pas la personne.
+
+Règles :
+- une décision n'est **jamais écrasée** : seule une annonce `A_VERIFIER` peut être validée ou refusée ;
+- **un refus est toujours motivé** (500 caractères au plus) ; le motif est conservé pour une future information de l'auteur ;
+- **séparation des tâches** : un modérateur ne traite pas ses propres annonces. Sans cette règle, un modérateur pourrait publier lui-même ce que la modération automatique a retenu ;
+- **traçabilité** : chaque décision enregistre le modérateur (`moderee_par`) et sa date (`moderee_le`) ;
+- une annonce validée est publiée à l'instant de la décision (`publieeLe`) et son événement est enregistré **dans la même transaction** que le changement de statut, exactement comme une publication automatique.
+
+Les contraintes de la base doublent ces règles (migration `V3__moderation.sql`) : un refus sans motif, un motif sans refus, une décision sans date ou une auto-modération sont refusés même par une requête SQL directe.
+
 ## Événement `annonce.publiee`
 
-Émis quand une annonce passe au statut `PUBLIEE`, par *transactional outbox* ([ADR 003](../../docs/decisions/003-evenements-outbox.md)). Garantie : **au moins une fois**, ordre garanti par annonce.
+Émis quand une annonce passe au statut `PUBLIEE`, directement (modération automatique) ou sur décision d'un modérateur, par *transactional outbox* ([ADR 003](../../docs/decisions/003-evenements-outbox.md)). Garantie : **au moins une fois**, ordre garanti par annonce.
 
 | Élément | Valeur |
 |---|---|
@@ -105,7 +144,8 @@ L'auteur n'apparaît jamais dans les réponses publiques (minimisation des donn�
 | Mesure | Mise en œuvre | Preuve |
 |---|---|---|
 | Authentification | Resource server JWT : signature RS256 vérifiée avec les clés JWKS de Keycloak (adresse interne, mises en cache), émetteur, audience `troc`, expiration | `SecuriteApiIT` : jeton expiré, autre clé, autre audience, autre émetteur, illisible → 401 |
-| Autorisation | Rôle `MEMBRE` (claim `realm_access.roles`) pour publier ; refus par défaut des autres routes | `AnnonceControllerTest`, `SecuriteApiIT` → 403 |
+| Autorisation | Rôle `MEMBRE` (claim `realm_access.roles`) pour publier ; rôle `MODERATEUR` pour la file de modération et les décisions ; refus par défaut des autres routes | `AnnonceControllerTest`, `ModerationControllerTest`, `SecuriteApiIT`, `ModerationAnnonceIT`, scénario « un membre ne peut pas modérer » → 403 |
+| Décisions de modération | Le modérateur vient du jeton, jamais de la requête ; pas d'auto-modération (403) ; décision jamais écrasée (409) ; décisions simultanées départagées par `@Version` (409) ; modérateur et date enregistrés ; contraintes `CHECK` en base | `AnnonceTest`, `ModerationAnnonceIT` (dont la décision concurrente et les contraintes SQL) |
 | Validation des entrées | Bean Validation, liste fermée des catégories, taille de page bornée (50), contraintes `CHECK` en base | `AnnonceControllerTest`, migrations Flyway |
 | Coordonnées interdites (ENF-02) | Expressions bornées, sans retour arrière exponentiel (ReDoS) ; texte normalisé (NFKC) pour déjouer les variantes typographiques | `DetecteurCoordonneesTest` (27 cas, dont une entrée malveillante) |
 | Données | Auteur jamais exposé ; contenu des messages Kafka exclu des journaux d'erreur ; une base et un compte dédiés ; secrets par variables d'environnement | `PublicationAnnonceIT`, Gitleaks sur les rapports de test |
@@ -148,6 +188,8 @@ Port de gestion **8081**, distinct du port applicatif 8080 et jamais exposé par
 | `http_server_requests_seconds` (histogramme) | Latence et erreurs par route : p95 et taux d'erreur de l'indicateur I3 |
 | `troc_annonces_proposees_total{statut}` | Annonces publiées directement ou envoyées en modération |
 | `troc_annonces_refusees_total{motif="coordonnees"}` | Refus pour coordonnées |
+| `troc_annonces_moderees_total{decision}` | Décisions des modérateurs : `PUBLIEE` ou `REFUSEE` |
+| `troc_moderation_en_attente` | Annonces dans la file de modération. **Une valeur qui croît signale un manque de modérateurs** : ces annonces restent invisibles du public |
 | `troc_outbox_en_attente` | Événements pas encore publiés. **Une valeur qui croît signale un broker indisponible** (alerte Prometheus) |
 | `troc_outbox_publies_total`, `troc_outbox_echecs_total` | Activité du relais |
 
@@ -162,10 +204,29 @@ Port de gestion **8081**, distinct du port applicatif 8080 et jamais exposé par
 
 | Niveau | Outil | Classes | Ce qui est vérifié |
 |---|---|---|---|
-| Unitaire | JUnit 5, AssertJ, Mockito | `*Test` (Surefire) | Règles métier : détection des coordonnées, modération, cycle de vie, outbox, relais (ordre, échec partiel), conversion des rôles |
-| Tranche web | `@WebMvcTest`, Spring Security Test | `AnnonceControllerTest` | Contrat HTTP : codes, 401/403, validation, format des erreurs, absence de l'auteur |
-| Intégration | Testcontainers (PostgreSQL 18, Kafka 4.4) | `*IT` (Failsafe) | Parcours HTTP → base → outbox → Kafka ; vérification réelle des jetons (JWKS) ; **panne de Kafka** : la publication répond sans attendre le broker, l'événement est livré à son retour |
-| Acceptation | Cucumber 8, Gherkin en français | `AcceptationIT` + `src/test/resources/fonctionnalites/` | Les 11 scénarios de US-01 à US-03, repris **sans modification** du backlog |
+| Unitaire | JUnit 5, AssertJ, Mockito | `*Test` (Surefire) | Règles métier : détection des coordonnées, modération automatique, cycle de vie et décisions du modérateur, outbox, relais (ordre, échec partiel), conversion des rôles |
+| Tranche web | `@WebMvcTest`, Spring Security Test | `AnnonceControllerTest`, `ModerationControllerTest` | Contrat HTTP : codes, 401/403, validation, format des erreurs (404, 409, 403), absence de l'auteur |
+| Intégration | Testcontainers (PostgreSQL 18, Kafka 4.4) | `*IT` (Failsafe) | Parcours HTTP → base → outbox → Kafka ; vérification réelle des jetons (JWKS) ; **panne de Kafka** : la publication répond sans attendre le broker, l'événement est livré à son retour ; **modération** (`ModerationAnnonceIT`) : ordre de la file, événement émis au nom de l'auteur, refus sans événement, décision non écrasable, auto-modération, **décisions simultanées**, contraintes SQL, noms des métriques exposées à Prometheus |
+| Acceptation | Cucumber 8, Gherkin en français | `AcceptationIT` + `src/test/resources/fonctionnalites/` | Les 14 scénarios de US-01 à US-04, repris **sans modification** du backlog |
+
+État au 16/12/2026 : 114 tests unitaires et de tranche web, 35 tests d'intégration et d'acceptation, tous verts. Couverture des lignes des classes modifiées par US-04 : 99,5 % (JaCoCo).
+
+**Décisions simultanées.** `ModerationAnnonceIT.deuxDecisionsSimultaneesNeSontPasAppliqueesToutesLesDeux` rejoue la course de façon déterministe. Une validation lit l'annonce encore `A_VERIFIER`, puis un refus est validé (*commit*) par une autre transaction avant qu'elle se termine. La validation échoue alors sur le numéro de version (`ObjectOptimisticLockingFailureException`, traduite en `409`) : le refus est conservé, et l'événement de la validation annulée n'est jamais écrit dans l'outbox.
+
+**Contrôle par mutation (US-04).** Dix défauts ont été introduits un par un dans le code, puis les tests relancés. Les dix ont été détectés :
+
+| Mutation | Test qui échoue |
+|---|---|
+| La validation n'émet plus l'événement | scénario « valider une annonce » |
+| La validation ne change plus le statut | scénario « valider une annonce » |
+| Le refus ne change plus le statut | scénario « refuser une annonce » |
+| La file est ouverte au rôle `MEMBRE` | scénario « un membre ne peut pas modérer » |
+| L'événement porte le modérateur au lieu de l'auteur (notification aurait notifié l'auteur) | `ServiceAnnoncesTest.valideUneAnnonceEtEmetLEvenementAuNomDeSonAuteur` |
+| Auto-modération permise | `AnnonceTest.unModerateurNeTraitePasSaPropreAnnonce` |
+| Une décision prise peut être remplacée | `AnnonceTest.uneAnnonceDejaPublieeNePeutPlusEtreModeree`, `uneAnnonceRefuseeNePeutPasEtreValideeEnsuite` |
+| Refus sans motif accepté | `AnnonceTest.unRefusSansMotifEstImpossible` |
+| File triée des plus récentes aux plus anciennes | `ServiceAnnoncesTest.presenteLaFileDeModerationDesPlusAnciennesAuxPlusRecentes` |
+| Conflit de version non traduit en `409` | `ModerationControllerTest.deuxDecisionsSimultaneesSontEnConflit` |
 
 **Contrat de l'événement.** `PublicationAnnonceIT` compare le message réellement écrit dans Kafka à l'exemple de référence partagé avec le consommateur ([contrats/annonce.publiee/v1.json](../../contrats/annonce.publiee/v1.json)) : mêmes champs, mêmes types, mêmes formats. Un champ ajouté ou renommé sans mise à jour du contrat casse le build.
 

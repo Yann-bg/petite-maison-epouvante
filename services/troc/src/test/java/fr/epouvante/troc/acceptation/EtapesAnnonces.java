@@ -32,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class EtapesAnnonces {
 
     private static final String ANNONCES = "/api/troc/annonces";
+    private static final String MODERATION = "/api/troc/moderation/annonces";
     private static final String DESCRIPTION = "Figurine de 30 cm, boîte d'origine, jamais déballée.";
 
     @Autowired
@@ -54,6 +55,7 @@ public class EtapesAnnonces {
     private final List<String> auteurs = new ArrayList<>();
     private ResponseEntity<String> reponse;
     private ConsommateurEspion kafka;
+    private String idAnnonce;
 
     private ClientApi api() {
         if (api == null) {
@@ -160,6 +162,48 @@ public class EtapesAnnonces {
     public void unMembreProposeUneAnnonceConforme() {
         ecouterKafka();
         reponse = publier(Annonces.conforme("FIGURINES"), nouveauMembre());
+    }
+
+    // ----- US-04 : file de modération -------------------------------------------------------------------
+
+    @Étantdonné("une annonce au statut {string}")
+    public void uneAnnonceAuStatut(String statut) {
+        // Seule la modération automatique produit une annonce à vérifier : un terme sensible dans le titre
+        ResponseEntity<String> proposee = publier(Annonces.json("Figurine contrefaçon Orc", DESCRIPTION, "DON", "FIGURINES"),
+            nouveauMembre());
+        assertThat(json.readTree(proposee.getBody()).get("statut").asString()).isEqualTo(statut);
+        idAnnonce = json.readTree(proposee.getBody()).get("id").asString();
+    }
+
+    @Quand("un modérateur la valide")
+    public void unModerateurLaValide() {
+        ecouterKafka();
+        reponse = api().post(MODERATION + "/" + idAnnonce + "/validation", JetonsSignes.moderateur("moderateur"));
+    }
+
+    @Quand("un modérateur la refuse avec le motif {string}")
+    public void unModerateurLaRefuse(String motif) {
+        reponse = api().post(MODERATION + "/" + idAnnonce + "/refus", "{\"motif\":\"%s\"}".formatted(motif),
+            JetonsSignes.moderateur("moderateur"));
+    }
+
+    @Étantdonné("un membre authentifié sans le rôle {string}")
+    public void unMembreSansLeRole(String role) {
+        unMembreAuthentifie();
+        assertThat(role).isNotEqualTo("MEMBRE");
+    }
+
+    @Quand("il consulte la file de modération")
+    public void consulterLaFileDeModeration() {
+        reponse = api().get(MODERATION, jeton);
+    }
+
+    @Alors("son statut devient {string}")
+    public void sonStatutDevient(String statut) {
+        assertThat(reponse.getStatusCode().value()).isEqualTo(200);
+        assertThat(corps().get("statut").asString()).isEqualTo(statut);
+        assertThat(jdbc.queryForObject("select statut from annonce where id = ?::uuid", String.class, idAnnonce))
+            .as("statut enregistré en base").isEqualTo(statut);
     }
 
     private void ecouterKafka() {
