@@ -15,7 +15,7 @@ Makefile    text eol=lf
 
 # Sources des ConfigMaps générées par Kustomize : un octet différent change leur hash,
 # donc Windows (CRLF) et Argo CD (LF) redémarreraient Keycloak à tour de rôle.
-keycloak/*.json text eol=lf
+keycloak/**/*.json text eol=lf
 
 # Scripts Windows
 *.cmd       text eol=crlf

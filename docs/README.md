@@ -39,7 +39,7 @@ Ce tableau relie **chaque exigence de la consigne d'évaluation** au livrable qu
 | Protocoles d'expérimentation (environnement, étapes, difficultés, limites, résultats) | [experimentations/](../experimentations/) | ☐ |
 | Une fonctionnalité métier respectant le backlog | `services/` | ☐ |
 | Respect prouvé par des tests d'appel ou d'acceptation | Tests d'acceptation en CI | ☐ |
-| Sécurité : HTTPS/TLS, authentification et autorisation, détection de vulnérabilités | Keycloak, cert-manager, Trivy/CodeQL/ZAP | ☐ |
+| Sécurité : HTTPS/TLS, authentification et autorisation, détection de vulnérabilités | [Keycloak](../keycloak/README.md) ([ADR 001](decisions/001-keycloak.md)), cert-manager, Trivy/CodeQL/ZAP | ☐ |
 | Au moins une composante de l'observabilité | Métriques Prometheus + traces OpenTelemetry | ☐ |
 | Pipeline CI/CD avec **au moins 2 types de tests** qui évaluent les indicateurs | [pipeline.yml](../.github/workflows/pipeline.yml) | ☐ |
 | Démonstration de montée en charge (k6, JMeter, Siege) | [tests/charge/](../tests/charge/) | ☐ |

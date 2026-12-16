@@ -1,0 +1,39 @@
+# =============================================================================
+# Environnement de développement local : Keycloak avec le realm versionné.
+#
+#   cp docker/.env.example docker/.env      # puis remplacer chaque valeur (fichier jamais commité)
+#   docker compose -f docker/compose.yaml up -d
+#   bash keycloak/comptes-dev.sh            # comptes de démonstration (alice, bruno, modo)
+#
+# PostgreSQL et Kafka des services sont démarrés par chaque service (./mvnw spring-boot:test-run).
+# Keycloak écoute sur localhost:8180, l'émetteur attendu par défaut par les services
+# (KEYCLOAK_EMETTEUR = http://localhost:8180/realms/epouvante).
+# =============================================================================
+name: epouvante
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    # start-dev : HTTP et base H2 intégrée, réservés au poste de développement.
+    # --import-realm : importe keycloak/realm/ au premier démarrage (realm déjà présent : ignoré).
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?définir KEYCLOAK_ADMIN dans docker/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?définir KEYCLOAK_ADMIN_PASSWORD dans docker/.env}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8080" # poste local uniquement, jamais exposé sur le réseau
+    volumes:
+      - ../keycloak/realm:/opt/keycloak/data/import:ro
+    # L'image ne contient ni curl ni wget : requête HTTP écrite à la main vers le port de gestion
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s

@@ -78,10 +78,11 @@ jobs:
           pattern: sonar-*
           path: artefacts
 
-      - name: "Services Java : reprendre les artefacts, compiler les autres"
+      - name: "Modules Java : reprendre les artefacts, compiler les autres"
         if: steps.composants.outputs.java == 'true'
         run: |
-          for pom in services/*/pom.xml; do
+          for pom in services/*/pom.xml keycloak/pom.xml; do
+            [ -f "$pom" ] || continue
             dossier=$(dirname "$pom")
             service=$(basename "$dossier")
             if [ -d "artefacts/sonar-$service" ]; then
