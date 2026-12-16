@@ -1,6 +1,10 @@
 # Qualité du code avec SonarQube Cloud (indicateur I1) : analyse de tout le dépôt,
 # couverture des tests, puis attente du verdict de la Quality Gate (bloquante).
 #
+# Les tests ne sont PAS relancés ici : la couverture et les classes compilées viennent des CI de
+# service (artefacts sonar-<service>). Un service sans artefact (non modifié par la PR) est seulement
+# compilé : Sonar a besoin de ses classes, et il n'a pas de nouveau code dont mesurer la couverture.
+#
 # Configuration :
 #   - sonar-project.properties (racine)
 #   - secret GitHub   SONAR_TOKEN        (jeton SonarQube Cloud)
@@ -10,6 +14,11 @@ name: Qualité (Sonar)
 
 on:
   workflow_call:
+    inputs:
+      artefacts-java:
+        description: Au moins une CI de service Java a produit ses artefacts sonar-<service>
+        type: boolean
+        default: false
     secrets:
       SONAR_TOKEN:
         required: false
@@ -62,24 +71,28 @@ jobs:
         with:
           repertoire: ${{ steps.composants.outputs.repertoire }}
 
-      # Une seule action pour le premier service : les autres services Java partageront ces images
-      # (PostgreSQL, Kafka) ; une image propre à un service sera téléchargée par Testcontainers.
-      - if: steps.composants.outputs.java == 'true'
-        uses: ./.github/actions/images-testcontainers
+      - name: Récupérer couverture et classes des CI de service
+        if: steps.composants.outputs.java == 'true' && inputs.artefacts-java
+        uses: actions/download-artifact@v7
         with:
-          repertoire: ${{ steps.composants.outputs.repertoire }}
+          pattern: sonar-*
+          path: artefacts
 
-      - name: "Services Java : tests et couverture"
+      - name: "Services Java : reprendre les artefacts, compiler les autres"
         if: steps.composants.outputs.java == 'true'
-        env:
-          # Ryuk (nettoyage des conteneurs) inutile sur un runner éphémère : une image de moins à télécharger
-          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: |
           for pom in services/*/pom.xml; do
             dossier=$(dirname "$pom")
-            echo "::group::$dossier"
-            (cd "$dossier" && ./mvnw -B verify)
-            echo "::endgroup::"
+            service=$(basename "$dossier")
+            if [ -d "artefacts/sonar-$service" ]; then
+              mkdir -p "$dossier/target"
+              cp -r "artefacts/sonar-$service/." "$dossier/target/"
+              echo "$service : couverture et classes reprises de « CI $service »"
+            else
+              echo "::group::$service : non modifié, compilation seule"
+              (cd "$dossier" && ./mvnw -B -q test-compile)
+              echo "::endgroup::"
+            fi
           done
 
       - if: steps.composants.outputs.frontend == 'true'

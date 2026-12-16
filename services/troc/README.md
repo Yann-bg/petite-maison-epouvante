@@ -167,6 +167,8 @@ Port de gestion **8081**, distinct du port applicatif 8080 et jamais exposé par
 | Intégration | Testcontainers (PostgreSQL 18, Kafka 4.4) | `*IT` (Failsafe) | Parcours HTTP → base → outbox → Kafka ; vérification réelle des jetons (JWKS) ; **panne de Kafka** : la publication répond sans attendre le broker, l'événement est livré à son retour |
 | Acceptation | Cucumber 8, Gherkin en français | `AcceptationIT` + `src/test/resources/fonctionnalites/` | Les 11 scénarios de US-01 à US-03, repris **sans modification** du backlog |
 
+**Contrat de l'événement.** `PublicationAnnonceIT` compare le message réellement écrit dans Kafka à l'exemple de référence partagé avec le consommateur ([contrats/annonce.publiee/v1.json](../../contrats/annonce.publiee/v1.json)) : mêmes champs, mêmes types, mêmes formats. Un champ ajouté ou renommé sans mise à jour du contrat casse le build.
+
 Les jetons de test sont signés par une paire de clés RSA générée à chaque exécution. Le test publie la clé publique sur un point JWKS local, ce qui fait passer la vérification par exactement le même chemin qu'en production. Aucune clé privée n'est versionnée.
 
 Rapports : `target/site/jacoco/` (couverture, transmise à Sonar), `target/cucumber/rapport.html` (acceptation).

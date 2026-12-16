@@ -104,3 +104,4 @@ sequenceDiagram
 | 003 | [Communication par événements et transactional outbox](../decisions/003-evenements-outbox.md) | acceptée |
 | 004 | [Kafka, opéré par Strimzi](../decisions/004-kafka-strimzi.md) | acceptée |
 | 005 | GitOps avec Argo CD | à rédiger |
+| 006 | [Consommation des événements : idempotence et topic de rebut](../decisions/006-consommation-evenements.md) | acceptée |
