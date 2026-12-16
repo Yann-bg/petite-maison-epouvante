@@ -11,6 +11,7 @@ Les critères d'acceptation sont rédigés en **Gherkin**. Ils sont automatisés
 | Coordonnées interdites | Une adresse e-mail, un numéro de téléphone ou un lien dans le titre ou la description entraîne un refus immédiat (400). Les échanges passent par la plateforme. |
 | Modération automatique | Si aucun terme sensible n'est détecté, l'annonce passe en `PUBLIEE`. Sinon elle passe en `A_VERIFIER` et entre dans la file de modération. |
 | Cycle de vie | `A_VERIFIER` → `PUBLIEE` ou `REFUSEE` (modérateur) ; `PUBLIEE` → `RETIREE` (auteur) |
+| Décision de modération | Un refus est toujours motivé. Une décision prise n'est jamais modifiée. Un modérateur ne traite pas ses propres annonces (séparation des tâches). Le modérateur et la date de chaque décision sont conservés. |
 | Événement | Le passage en `PUBLIEE` émet l'événement `annonce.publiee` (identifiant unique, catégorie, titre, auteur), dans la même transaction que la mise à jour de la base (pattern *transactional outbox*) |
 | Notification | Une notification par membre dont les centres d'intérêt contiennent la catégorie, **sauf l'auteur**. Un même événement reçu deux fois ne crée qu'une notification (consommateur idempotent). |
 

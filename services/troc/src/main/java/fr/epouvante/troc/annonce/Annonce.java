@@ -57,6 +57,16 @@ public class Annonce {
     @Column(name = "publiee_le")
     private Instant publieeLe;
 
+    /** Identifiant Keycloak ({@code sub}) du modérateur qui a validé ou refusé l'annonce (traçabilité). */
+    @Column(name = "moderee_par")
+    private String modereePar;
+
+    @Column(name = "moderee_le")
+    private Instant modereeLe;
+
+    @Column(name = "motif_refus", length = 500)
+    private String motifRefus;
+
     /** Verrouillage optimiste : deux modérateurs ne peuvent pas traiter la même annonce en même temps. */
     @Version
     private long version;
@@ -95,6 +105,51 @@ public class Annonce {
             annonce.publieeLe = maintenant;
         }
         return annonce;
+    }
+
+    /**
+     * US-04 : un modérateur valide une annonce retenue par la modération automatique. Elle est publiée à
+     * l'instant de la décision ; l'appelant émet alors l'événement {@code annonce.publiee}.
+     *
+     * @throws AnnonceDejaModereeException si l'annonce n'est pas (ou plus) {@code A_VERIFIER}
+     * @throws AutoModerationException     si le modérateur est l'auteur de l'annonce
+     */
+    public void valider(String moderateur, Instant maintenant) {
+        verifierDecisionPossible(moderateur);
+        statut = StatutAnnonce.PUBLIEE;
+        publieeLe = maintenant;
+        modereePar = moderateur;
+        modereeLe = maintenant;
+    }
+
+    /**
+     * US-04 : un modérateur refuse une annonce, avec un motif obligatoire. L'annonce reste invisible du public
+     * et aucun événement n'est émis.
+     *
+     * @throws AnnonceDejaModereeException si l'annonce n'est pas (ou plus) {@code A_VERIFIER}
+     * @throws AutoModerationException     si le modérateur est l'auteur de l'annonce
+     */
+    public void refuser(String moderateur, String motif, Instant maintenant) {
+        if (motif == null || motif.isBlank()) {
+            throw new IllegalArgumentException("motif de refus obligatoire");
+        }
+        verifierDecisionPossible(moderateur);
+        statut = StatutAnnonce.REFUSEE;
+        motifRefus = motif;
+        modereePar = moderateur;
+        modereeLe = maintenant;
+    }
+
+    private void verifierDecisionPossible(String moderateur) {
+        if (moderateur == null || moderateur.isBlank()) {
+            throw new IllegalArgumentException("modérateur obligatoire");
+        }
+        if (statut != StatutAnnonce.A_VERIFIER) {
+            throw new AnnonceDejaModereeException(statut);
+        }
+        if (moderateur.equals(auteur)) {
+            throw new AutoModerationException();
+        }
     }
 
     public boolean estPubliee() {
@@ -143,5 +198,17 @@ public class Annonce {
 
     public Instant getPublieeLe() {
         return publieeLe;
+    }
+
+    public String getModereePar() {
+        return modereePar;
+    }
+
+    public Instant getModereeLe() {
+        return modereeLe;
+    }
+
+    public String getMotifRefus() {
+        return motifRefus;
     }
 }

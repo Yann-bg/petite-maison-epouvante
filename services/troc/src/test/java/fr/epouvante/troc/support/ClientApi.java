@@ -18,17 +18,28 @@ public final class ClientApi {
     }
 
     public ResponseEntity<String> get(String chemin) {
-        return client.get().uri(chemin).retrieve().toEntity(String.class);
+        return get(chemin, null);
+    }
+
+    public ResponseEntity<String> get(String chemin, String jeton) {
+        return client.get().uri(chemin).headers(enTetes -> authentifier(enTetes, jeton)).retrieve().toEntity(String.class);
+    }
+
+    /** Requête d'action, sans corps (validation d'une annonce). */
+    public ResponseEntity<String> post(String chemin, String jeton) {
+        return client.post().uri(chemin).headers(enTetes -> authentifier(enTetes, jeton)).retrieve().toEntity(String.class);
+    }
+
+    private static void authentifier(HttpHeaders enTetes, String jeton) {
+        if (jeton != null) {
+            enTetes.set(HttpHeaders.AUTHORIZATION, "Bearer " + jeton);
+        }
     }
 
     public ResponseEntity<String> post(String chemin, String corps, String jeton) {
         return client.post().uri(chemin)
             .contentType(MediaType.APPLICATION_JSON)
-            .headers(enTetes -> {
-                if (jeton != null) {
-                    enTetes.set(HttpHeaders.AUTHORIZATION, "Bearer " + jeton);
-                }
-            })
+            .headers(enTetes -> authentifier(enTetes, jeton))
             .body(corps)
             .retrieve()
             .toEntity(String.class);

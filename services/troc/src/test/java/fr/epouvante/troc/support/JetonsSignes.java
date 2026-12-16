@@ -53,6 +53,14 @@ public final class JetonsSignes {
         return jeton().sujet(sujet).roles("MEMBRE").creer();
     }
 
+    /**
+     * Jeton d'un modérateur tel que Keycloak l'émet : {@code MODERATEUR} est composite de {@code MEMBRE},
+     * et Keycloak place les deux rôles dans {@code realm_access.roles} (vérifié par les tests du realm).
+     */
+    public static String moderateur(String sujet) {
+        return jeton().sujet(sujet).roles("MEMBRE", "MODERATEUR").creer();
+    }
+
     public static Constructeur jeton() {
         return new Constructeur();
     }

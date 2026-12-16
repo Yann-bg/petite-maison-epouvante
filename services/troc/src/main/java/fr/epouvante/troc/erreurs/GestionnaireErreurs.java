@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +19,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import fr.epouvante.troc.annonce.AnnonceDejaModereeException;
+import fr.epouvante.troc.annonce.AnnonceIntrouvableException;
+import fr.epouvante.troc.annonce.AutoModerationException;
 import fr.epouvante.troc.annonce.CoordonneesInterditesException;
 import tools.jackson.core.JacksonException;
 
@@ -37,6 +41,45 @@ public class GestionnaireErreurs extends ResponseEntityExceptionHandler {
             "Les échanges passent par la plateforme : retirez e-mail, numéro de téléphone et liens.");
         probleme.setTitle("coordonnées interdites");
         probleme.setProperty("champs", exception.champs());
+        return probleme;
+    }
+
+    @ExceptionHandler(AnnonceIntrouvableException.class)
+    ProblemDetail annonceIntrouvable() {
+        ProblemDetail probleme = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
+            "Aucune annonce ne porte cet identifiant.");
+        probleme.setTitle("annonce introuvable");
+        return probleme;
+    }
+
+    /** US-04 : une décision n'est jamais écrasée ; le statut actuel indique celle qui a été prise. */
+    @ExceptionHandler(AnnonceDejaModereeException.class)
+    ProblemDetail annonceDejaModeree(AnnonceDejaModereeException exception) {
+        ProblemDetail probleme = dejaTraitee("Cette annonce n'est plus à vérifier : la décision prise est conservée.");
+        probleme.setProperty("statut", exception.statut());
+        return probleme;
+    }
+
+    /**
+     * Deux modérateurs ont traité la même annonce au même moment : le verrouillage optimiste ({@code @Version})
+     * annule la seconde décision. Le détail ne recopie pas le message de l'exception (classe, identifiant).
+     */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ProblemDetail decisionConcurrente() {
+        return dejaTraitee("Un autre modérateur vient de traiter cette annonce.");
+    }
+
+    @ExceptionHandler(AutoModerationException.class)
+    ProblemDetail autoModeration() {
+        ProblemDetail probleme = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+            "Un modérateur ne traite pas ses propres annonces : un autre modérateur doit décider.");
+        probleme.setTitle("auto-modération interdite");
+        return probleme;
+    }
+
+    private static ProblemDetail dejaTraitee(String detail) {
+        ProblemDetail probleme = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
+        probleme.setTitle("annonce déjà traitée");
         return probleme;
     }
 
