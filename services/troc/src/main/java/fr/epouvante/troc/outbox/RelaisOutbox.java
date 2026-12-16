@@ -75,15 +75,13 @@ public class RelaisOutbox {
     /** @return le nombre d'événements publiés lors de ce passage */
     @Scheduled(fixedDelayString = "${troc.outbox.intervalle}")
     public int publierEnAttente() {
-        Integer nombre = transactions.execute(statut -> publierLot(depot.verrouillerEnAttente(reglages.tailleLot())));
-        return nombre == null ? 0 : nombre;
+        return transactions.execute(statut -> publierLot(depot.verrouillerEnAttente(reglages.tailleLot())));
     }
 
     /** @return le nombre d'événements publiés supprimés */
     @Scheduled(cron = "${troc.outbox.purge}")
     public int purger() {
-        Integer nombre = transactions.execute(statut -> depot.purgerPubliesAvant(horloge.instant().minus(reglages.retention())));
-        return nombre == null ? 0 : nombre;
+        return transactions.execute(statut -> depot.purgerPubliesAvant(horloge.instant().minus(reglages.retention())));
     }
 
     private int publierLot(List<EvenementOutbox> lot) {

@@ -33,7 +33,7 @@ import com.sun.net.httpserver.HttpServer;
  * JWKS local. Le service vérifie donc ces jetons <b>exactement comme en production</b> : téléchargement des
  * clés JWKS, signature, émetteur, audience, expiration.
  */
-public final class JetonsDeTest {
+public final class JetonsSignes {
 
     public static final String EMETTEUR = "https://auth.test/realms/epouvante";
 
@@ -41,7 +41,7 @@ public final class JetonsDeTest {
     private static final KeyPair AUTRES_CLES = genererCles();
     private static final HttpServer SERVEUR_JWKS = demarrerServeurJwks();
 
-    private JetonsDeTest() {
+    private JetonsSignes() {
     }
 
     /** @return l'adresse du point JWKS, pour {@code spring.security.oauth2.resourceserver.jwt.jwk-set-uri} */

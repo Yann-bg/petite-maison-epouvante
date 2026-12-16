@@ -16,7 +16,7 @@ import org.springframework.http.ResponseEntity;
 import fr.epouvante.troc.support.Annonces;
 import fr.epouvante.troc.support.ClientApi;
 import fr.epouvante.troc.support.IntegrationBase;
-import fr.epouvante.troc.support.JetonsDeTest;
+import fr.epouvante.troc.support.JetonsSignes;
 
 /**
  * Vérification des jetons par la configuration réelle du service (ENF-01) : chaque défaut du jeton
@@ -33,10 +33,10 @@ class SecuriteApiIT extends IntegrationBase {
 
     static Stream<Arguments> jetonsRefuses() {
         return Stream.of(
-            Arguments.of("expiré", JetonsDeTest.jeton().roles("MEMBRE").validite(Duration.ofMinutes(-5)).creer()),
-            Arguments.of("signé par une autre clé", JetonsDeTest.jeton().roles("MEMBRE").signeParUneAutreCle().creer()),
-            Arguments.of("émis pour un autre service", JetonsDeTest.jeton().roles("MEMBRE").audience("notification").creer()),
-            Arguments.of("émis par un autre serveur", JetonsDeTest.jeton().roles("MEMBRE").emetteur("https://pirate.test").creer()),
+            Arguments.of("expiré", JetonsSignes.jeton().roles("MEMBRE").validite(Duration.ofMinutes(-5)).creer()),
+            Arguments.of("signé par une autre clé", JetonsSignes.jeton().roles("MEMBRE").signeParUneAutreCle().creer()),
+            Arguments.of("émis pour un autre service", JetonsSignes.jeton().roles("MEMBRE").audience("notification").creer()),
+            Arguments.of("émis par un autre serveur", JetonsSignes.jeton().roles("MEMBRE").emetteur("https://pirate.test").creer()),
             Arguments.of("illisible", "pas.un.jeton"));
     }
 
@@ -52,14 +52,14 @@ class SecuriteApiIT extends IntegrationBase {
     @Test
     void unJetonSansLeRoleMembreEstInterdit() {
         ResponseEntity<String> reponse = api.post("/api/troc/annonces", Annonces.conforme("FIGURINES"),
-            JetonsDeTest.jeton().roles("AUTRE").creer());
+            JetonsSignes.jeton().roles("AUTRE").creer());
 
         assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void uneRouteNonPrevueEstRefuseeParDefaut() {
-        assertThat(api.post("/api/troc/annonces/administration", "{}", JetonsDeTest.membre("chloe")).getStatusCode())
+        assertThat(api.post("/api/troc/annonces/administration", "{}", JetonsSignes.membre("chloe")).getStatusCode())
             .isEqualTo(HttpStatus.FORBIDDEN);
     }
 

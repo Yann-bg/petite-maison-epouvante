@@ -15,8 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import fr.epouvante.troc.annonce.moderation.ModerationAutomatique;
 import fr.epouvante.troc.support.Annonces;
 import fr.epouvante.troc.support.ClientApi;
-import fr.epouvante.troc.support.ConsommateurDeTest;
-import fr.epouvante.troc.support.JetonsDeTest;
+import fr.epouvante.troc.support.ConsommateurEspion;
+import fr.epouvante.troc.support.JetonsSignes;
 import io.cucumber.java.After;
 import io.cucumber.java.fr.Alors;
 import io.cucumber.java.fr.Et;
@@ -53,7 +53,7 @@ public class EtapesAnnonces {
     private String jeton;
     private final List<String> auteurs = new ArrayList<>();
     private ResponseEntity<String> reponse;
-    private ConsommateurDeTest kafka;
+    private ConsommateurEspion kafka;
 
     private ClientApi api() {
         if (api == null) {
@@ -65,7 +65,7 @@ public class EtapesAnnonces {
     private String nouveauMembre() {
         String auteur = "membre-" + (auteurs.size() + 1);
         auteurs.add(auteur);
-        return JetonsDeTest.membre(auteur);
+        return JetonsSignes.membre(auteur);
     }
 
     private ResponseEntity<String> publier(String corps, String jetonAuteur) {
@@ -163,7 +163,7 @@ public class EtapesAnnonces {
     }
 
     private void ecouterKafka() {
-        kafka = new ConsommateurDeTest(String.join(",", connexionKafka.getBootstrapServers()));
+        kafka = new ConsommateurEspion(String.join(",", connexionKafka.getBootstrapServers()));
     }
 
     // ----- Résultats ----------------------------------------------------------------------------------

@@ -25,14 +25,14 @@ import org.apache.kafka.common.serialization.StringDeserializer;
  * Consommateur Kafka indépendant du service : il joue le rôle du service notification et vérifie
  * ce qui a réellement été écrit dans le topic. Chaque instance lit tout le topic depuis le début.
  */
-public final class ConsommateurDeTest implements AutoCloseable {
+public final class ConsommateurEspion implements AutoCloseable {
 
     public static final String TOPIC = "annonce.publiee";
 
     private final KafkaConsumer<String, String> consommateur;
     private final List<ConsumerRecord<String, String>> recus = new ArrayList<>();
 
-    public ConsommateurDeTest(String serveurs) {
+    public ConsommateurEspion(String serveurs) {
         creerLeTopic(serveurs);
         consommateur = new KafkaConsumer<>(Map.of(
             ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, serveurs,

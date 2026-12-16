@@ -114,7 +114,7 @@ L'auteur n'apparaît jamais dans les réponses publiques (minimisation des donn�
 | Image | Deux étapes, JRE Alpine à jour, utilisateur 10001 non root, aucun outil de compilation | Trivy image et IaC : 0 HIGH/CRITICAL |
 | Dépendances | Versions corrigées imposées pour lz4-java et snappy-java (dépendances de `kafka-clients`) | Trivy SCA : 0 HIGH/CRITICAL corrigible |
 
-**CSRF désactivé, choix revu.** Une attaque CSRF exploite un identifiant que le navigateur envoie de lui-même (cookie). Cette API est sans état. L'identité n'y circule que dans l'en-tête `Authorization`, qu'un site tiers ne peut pas ajouter. Laissé actif, le filtre CSRF répondait `403` à un internaute non authentifié au lieu du `401` exigé par US-02. Le *security hotspot* Sonar correspondant (S4502) est revu et marqué « sûr » avec cette justification.
+**CSRF laissé actif, sans gêner l'API.** Une attaque CSRF exploite un identifiant que le navigateur envoie de lui-même (cookie). Ici l'identité ne circule que dans l'en-tête `Authorization`, qu'un site tiers ne peut pas forger, et Spring Security exempte d'office du contrôle CSRF les requêtes `Bearer`. Le filtre n'est donc pas désactivé : défense en profondeur, et ni CodeQL (`java/spring-disabled-csrf-protection`) ni Sonar (S4502) n'ont de motif d'alerte. Une écriture qu'il refuse est forcément une requête *sans jeton* : un gestionnaire dédié lui répond `401` avec `WWW-Authenticate: Bearer` (critère de US-02) au lieu du `403` générique. Historique : une première version désactivait CSRF ; CodeQL et Sonar l'ont bloquée en revue de PR, et la correction a été écrite en TDD (`AnnonceControllerTest.unInternauteNePeutPasPublier`).
 
 ## Configuration
 

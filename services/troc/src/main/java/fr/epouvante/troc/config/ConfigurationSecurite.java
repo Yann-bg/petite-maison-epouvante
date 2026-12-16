@@ -1,5 +1,8 @@
 package fr.epouvante.troc.config;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -7,8 +10,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.DelegatingAccessDeniedHandler;
+import org.springframework.security.web.csrf.CsrfException;
 
 import fr.epouvante.troc.securite.ConvertisseurRolesKeycloak;
 
@@ -18,6 +27,12 @@ import fr.epouvante.troc.securite.ConvertisseurRolesKeycloak;
  * realm), émetteur, audience {@code troc}, expiration. Voir {@code application.yaml}.
  *
  * <p>Refus par défaut : toute route non listée ici est interdite.
+ *
+ * <p>Protection CSRF laissée active (défense en profondeur). Spring Security en exempte d'office les requêtes
+ * qui portent un en-tête {@code Authorization: Bearer} : un site tiers ne peut pas forger cet en-tête, et
+ * l'API n'utilise aucun cookie. Une requête d'écriture refusée par le filtre CSRF est donc une requête
+ * <em>sans jeton</em> : elle n'a présenté aucune identité et reçoit 401 avec {@code WWW-Authenticate: Bearer}
+ * (critère de US-02), au lieu du 403 générique du filtre.
  */
 @Configuration(proxyBeanMethods = false)
 public class ConfigurationSecurite {
@@ -26,6 +41,13 @@ public class ConfigurationSecurite {
     SecurityFilterChain securite(HttpSecurity http) throws Exception {
         JwtAuthenticationConverter roles = new JwtAuthenticationConverter();
         roles.setJwtGrantedAuthoritiesConverter(new ConvertisseurRolesKeycloak());
+
+        BearerTokenAuthenticationEntryPoint authentificationRequise = new BearerTokenAuthenticationEntryPoint();
+        AccessDeniedHandler refus = new DelegatingAccessDeniedHandler(
+            new LinkedHashMap<>(Map.of(CsrfException.class, (requete, reponse, refusCsrf) ->
+                authentificationRequise.commence(requete, reponse,
+                    new InsufficientAuthenticationException("jeton d'accès requis", refusCsrf)))),
+            new BearerTokenAccessDeniedHandler());
 
         return http
             .authorizeHttpRequests(acces -> acces
@@ -41,11 +63,8 @@ public class ConfigurationSecurite {
             .oauth2ResourceServer(serveur -> serveur.jwt(jwt -> jwt.jwtAuthenticationConverter(roles)))
             // API sans état : aucune session, donc aucun cookie de session à protéger
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            // CSRF désactivé, choix revu (hotspot Sonar S4502) : une attaque CSRF exploite un identifiant que le
-            // navigateur joint de lui-même (cookie). Ici l'identité n'est portée que par l'en-tête Authorization,
-            // qu'un site tiers ne peut pas ajouter. Laissé actif, le filtre répondrait 403 au lieu de 401 à un
-            // internaute non authentifié, contrairement au critère d'acceptation de US-02.
-            .csrf(csrf -> csrf.disable())
+            // Gestionnaire unique : utilisé par le filtre CSRF et par le contrôle d'accès (403 si rôle absent)
+            .exceptionHandling(erreurs -> erreurs.accessDeniedHandler(refus))
             .headers(Customizer.withDefaults())
             .build();
     }

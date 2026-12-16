@@ -30,5 +30,6 @@ public record EvenementAnnoncePubliee(
     /** Type de l'événement et nom du topic Kafka. */
     public static final String TYPE = "annonce.publiee";
 
-    public static final int VERSION = 1;
+    /** Version du schéma produite par ce service ; incrémentée à toute évolution incompatible. */
+    public static final int VERSION_SCHEMA = 1;
 }

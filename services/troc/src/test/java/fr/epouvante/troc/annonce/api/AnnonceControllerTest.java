@@ -2,13 +2,13 @@ package fr.epouvante.troc.annonce.api;
 
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -28,7 +28,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,7 +45,6 @@ import fr.epouvante.troc.annonce.EtatObjet;
 import fr.epouvante.troc.annonce.ServiceAnnonces;
 import fr.epouvante.troc.annonce.TypeAnnonce;
 import fr.epouvante.troc.config.ConfigurationSecurite;
-import fr.epouvante.troc.securite.ConvertisseurRolesKeycloak;
 
 /**
  * Contrat HTTP de l'API : codes de réponse, contrôle d'accès (401 / 403), validation des entrées
@@ -68,13 +69,23 @@ class AnnonceControllerTest {
     @MockitoBean
     private JwtDecoder decodeur;
 
-    private static RequestPostProcessor membre() {
+    private RequestPostProcessor membre() {
         return jeton("MEMBRE");
     }
 
-    private static RequestPostProcessor jeton(String... roles) {
-        return jwt().jwt(j -> j.subject("membre-1").claim("realm_access", Map.of("roles", List.of(roles))))
-            .authorities(new ConvertisseurRolesKeycloak());
+    /**
+     * Jeton porté par l'en-tête {@code Authorization}, comme en production : la requête traverse toute la
+     * chaîne de filtres (extraction du jeton, exemption CSRF des requêtes Bearer, conversion des rôles).
+     * Seule la vérification cryptographique est simulée ; elle est couverte par {@code SecuriteApiIT}.
+     */
+    private RequestPostProcessor jeton(String... roles) {
+        Jwt jwt = Jwt.withTokenValue("jeton-" + String.join("-", roles)).header("alg", "RS256")
+            .subject("membre-1").claim("realm_access", Map.of("roles", List.of(roles))).build();
+        when(decodeur.decode(jwt.getTokenValue())).thenReturn(jwt);
+        return requete -> {
+            requete.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.getTokenValue());
+            return requete;
+        };
     }
 
     private static MockHttpServletRequestBuilder proposer(String corps) {
@@ -177,7 +188,9 @@ class AnnonceControllerTest {
 
     @Test
     void unInternauteNePeutPasPublier() throws Exception {
-        mvc.perform(proposer(CONFORME)).andExpect(status().isUnauthorized());
+        mvc.perform(proposer(CONFORME))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, startsWith("Bearer")));
         verify(service, never()).proposer(any(), any());
     }
 

@@ -16,9 +16,9 @@ import org.springframework.http.ResponseEntity;
 
 import fr.epouvante.troc.support.Annonces;
 import fr.epouvante.troc.support.ClientApi;
-import fr.epouvante.troc.support.ConsommateurDeTest;
+import fr.epouvante.troc.support.ConsommateurEspion;
 import fr.epouvante.troc.support.IntegrationBase;
-import fr.epouvante.troc.support.JetonsDeTest;
+import fr.epouvante.troc.support.JetonsSignes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,12 +35,12 @@ class PublicationAnnonceIT extends IntegrationBase {
     private KafkaConnectionDetails connexionKafka;
 
     private ClientApi api;
-    private ConsommateurDeTest kafka;
+    private ConsommateurEspion kafka;
 
     @BeforeEach
     void preparer() {
         api = new ClientApi(port);
-        kafka = new ConsommateurDeTest(String.join(",", connexionKafka.getBootstrapServers()));
+        kafka = new ConsommateurEspion(String.join(",", connexionKafka.getBootstrapServers()));
     }
 
     @AfterEach
@@ -51,7 +51,7 @@ class PublicationAnnonceIT extends IntegrationBase {
     @Test
     void uneAnnonceConformeEstPublieeEtSonEvenementArriveDansKafka() {
         ResponseEntity<String> reponse = api.post("/api/troc/annonces", Annonces.conforme("FIGURINES"),
-            JetonsDeTest.membre("chloe"));
+            JetonsSignes.membre("chloe"));
 
         assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         JsonNode corps = json.readTree(reponse.getBody());
@@ -66,8 +66,8 @@ class PublicationAnnonceIT extends IntegrationBase {
         assertThat(evenement.get("categorie").asString()).isEqualTo("FIGURINES");
         assertThat(evenement.get("auteur").asString()).isEqualTo("chloe");
         assertThat(evenement.get("version").asInt()).isEqualTo(1);
-        assertThat(ConsommateurDeTest.enTete(message, "id-evenement")).isEqualTo(evenement.get("idEvenement").asString());
-        assertThat(ConsommateurDeTest.enTete(message, "traceparent")).as("contexte de trace propagé").isNotBlank();
+        assertThat(ConsommateurEspion.enTete(message, "id-evenement")).isEqualTo(evenement.get("idEvenement").asString());
+        assertThat(ConsommateurEspion.enTete(message, "traceparent")).as("contexte de trace propagé").isNotBlank();
 
         assertThat(jdbc.queryForObject("select statut from annonce where id = ?", String.class, UUID.fromString(id)))
             .isEqualTo("PUBLIEE");
@@ -78,7 +78,7 @@ class PublicationAnnonceIT extends IntegrationBase {
     @Test
     void uneAnnonceSignaleeNEmetAucunEvenement() {
         ResponseEntity<String> reponse = api.post("/api/troc/annonces", Annonces.json("Figurine contrefaçon Orc",
-            "Figurine de 30 cm, boîte d'origine, jamais déballée.", "DON", "FIGURINES"), JetonsDeTest.membre("chloe"));
+            "Figurine de 30 cm, boîte d'origine, jamais déballée.", "DON", "FIGURINES"), JetonsSignes.membre("chloe"));
 
         assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String id = json.readTree(reponse.getBody()).get("id").asString();
@@ -90,7 +90,7 @@ class PublicationAnnonceIT extends IntegrationBase {
 
     @Test
     void laConsultationPubliqueNeMontreQueLesAnnoncesPubliees() {
-        String jeton = JetonsDeTest.membre("chloe");
+        String jeton = JetonsSignes.membre("chloe");
         api.post("/api/troc/annonces", Annonces.conforme("FIGURINES"), jeton);
         api.post("/api/troc/annonces", Annonces.conforme("FILMS"), jeton);
         api.post("/api/troc/annonces", Annonces.json("Figurine contrefaçon Orc",
@@ -108,7 +108,7 @@ class PublicationAnnonceIT extends IntegrationBase {
     @Test
     void lesCoordonneesSontRefuseesSansRienEnregistrer() {
         ResponseEntity<String> reponse = api.post("/api/troc/annonces", Annonces.json("Figurine Orc édition festival",
-            "Contactez-moi au 06 12 34 56 78 pour l'échange.", "DON", "FIGURINES"), JetonsDeTest.membre("chloe"));
+            "Contactez-moi au 06 12 34 56 78 pour l'échange.", "DON", "FIGURINES"), JetonsSignes.membre("chloe"));
 
         assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(json.readTree(reponse.getBody()).get("title").asString()).isEqualTo("coordonnées interdites");

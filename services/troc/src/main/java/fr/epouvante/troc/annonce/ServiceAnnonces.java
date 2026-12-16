@@ -63,7 +63,7 @@ public class ServiceAnnonces {
         if (annonce.estPubliee()) {
             UUID idEvenement = UUID.randomUUID();
             outbox.enregistrer(idEvenement, EvenementAnnoncePubliee.TYPE, annonce.getId().toString(),
-                new EvenementAnnoncePubliee(idEvenement, EvenementAnnoncePubliee.VERSION, maintenant, annonce.getId(),
+                new EvenementAnnoncePubliee(idEvenement, EvenementAnnoncePubliee.VERSION_SCHEMA, maintenant, annonce.getId(),
                     annonce.getTitre(), annonce.getCategorie(), annonce.getType(), annonce.getAuteur()));
         }
         metriques.counter("troc.annonces.proposees", "statut", annonce.getStatut().name()).increment();

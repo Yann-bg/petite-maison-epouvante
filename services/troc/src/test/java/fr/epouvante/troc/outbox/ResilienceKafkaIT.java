@@ -17,9 +17,9 @@ import org.testcontainers.kafka.KafkaContainer;
 
 import fr.epouvante.troc.support.Annonces;
 import fr.epouvante.troc.support.ClientApi;
-import fr.epouvante.troc.support.ConsommateurDeTest;
+import fr.epouvante.troc.support.ConsommateurEspion;
 import fr.epouvante.troc.support.IntegrationBase;
-import fr.epouvante.troc.support.JetonsDeTest;
+import fr.epouvante.troc.support.JetonsSignes;
 import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -56,13 +56,13 @@ class ResilienceKafkaIT extends IntegrationBase {
     @Test
     void uneAnnoncePublieePendantUnePanneDeKafkaEstDelivreeASonRetour() {
         String serveurs = String.join(",", connexionKafka.getBootstrapServers());
-        try (ConsommateurDeTest consommateur = new ConsommateurDeTest(serveurs)) {
+        try (ConsommateurEspion consommateur = new ConsommateurEspion(serveurs)) {
             double echecsAvant = metriques.counter("troc.outbox.echecs").count();
             DockerClientFactory.instance().client().pauseContainerCmd(conteneurKafka.getContainerId()).exec();
 
             Instant debut = Instant.now();
             ResponseEntity<String> reponse = new ClientApi(port).post("/api/troc/annonces", Annonces.conforme("FILMS"),
-                JetonsDeTest.membre("chloe"));
+                JetonsSignes.membre("chloe"));
 
             assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
             assertThat(Duration.between(debut, Instant.now())).as("la requête n'attend pas le broker").isLessThan(Duration.ofSeconds(2));

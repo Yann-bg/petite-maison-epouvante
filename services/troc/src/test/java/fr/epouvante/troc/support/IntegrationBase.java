@@ -28,8 +28,8 @@ public abstract class IntegrationBase {
 
     @DynamicPropertySource
     static void proprietes(DynamicPropertyRegistry registre) {
-        registre.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", JetonsDeTest::adresseJwks);
-        registre.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> JetonsDeTest.EMETTEUR);
+        registre.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", JetonsSignes::adresseJwks);
+        registre.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> JetonsSignes.EMETTEUR);
         registre.add("troc.outbox.intervalle", () -> "200ms");
     }
 
