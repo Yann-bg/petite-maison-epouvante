@@ -29,9 +29,15 @@ fi
 kubectl config use-context "$PROFIL"
 
 etape "2. Images du projet"
-# Tant que la CI ne publie pas les images sur GHCR, elles sont construites ici puis chargées dans le
-# cluster sous leur nom définitif (imagePullPolicy: IfNotPresent).
+# Une image publiée par la CI (listée dans k8s/app/pme/images/) est tirée de GHCR par le cluster.
+# Les autres sont construites ici puis chargées dans le cluster sous le nom de la base
+# (imagePullPolicy: IfNotPresent). Le fichier lu est celui de la copie locale : la garder à jour
+# avec la révision déployée ($REVISION).
 construire() { # construire <nom> <version> <dossier>
+  if grep -q "name: $REGISTRE/$1\$" "$RACINE/k8s/app/pme/images/kustomization.yaml"; then
+    echo "$1 : image publiée sur GHCR, pas de construction locale"
+    return
+  fi
   docker build -q -t "$REGISTRE/$1:$2" "$RACINE/$3" >/dev/null
   minikube -p "$PROFIL" image load "$REGISTRE/$1:$2"
 }
