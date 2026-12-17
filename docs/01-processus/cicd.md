@@ -40,6 +40,7 @@ Points de conception :
 - **Image désignée par son empreinte.** Le manifeste fixe l'empreinte en plus du tag : un tag peut être réécrit, pas une empreinte. Cosign signe l'empreinte, sans clé : Sigstore émet un certificat pour l'identité OIDC de `images.yml`, et c'est cette identité que vérifient la CI et Kyverno. La politique `images-signees` passera du mode audit au refus une fois les quatre images publiées et la vérification constatée sur le cluster.
 - **Scan de l'image.** Même règle que pour les dépendances : une vulnérabilité HIGH ou CRITICAL corrigible bloque la publication. Une vulnérabilité sans correctif reste au rapport (archivé 90 jours) et au [plan de remédiation](../03-securite/plan-remediation.md).
 - **Composant non publié.** Un composant absent du fichier des images garde l'image de la base, construite en local par `k8s/minikube.sh`.
+- **Actions tierces épinglées par commit** (`sigstore/cosign-installer`, `SonarSource/sonarqube-scan-action`), version en commentaire : une étiquette peut être déplacée vers un autre code (règles Sonar S7637 et CodeQL). Les actions `actions/*` et `github/*` sont publiées par GitHub.
 - **PR venant d'un fork.** Le jeton y est en lecture seule : la publication n'est tentée que pour une branche du dépôt.
 
 Actions manuelles :
