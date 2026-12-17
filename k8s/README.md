@@ -12,6 +12,7 @@ Chaque affirmation de cette page est rejouée par [`verifier.sh`](verifier.sh). 
 | [`securite/`](securite/) | Namespace (Pod Security `restricted`), autorité de certification, middlewares Traefik, NetworkPolicies, politiques Kyverno et leurs tests | Application `securite`, vague 2 |
 | [`app/base/`](app/base/) | Kafka (Strimzi), bases PostgreSQL (CloudNativePG), Keycloak, troc, notification, interface, Ingress | — |
 | [`app/pme/`](app/pme/) | Variante Minikube : réplicas réduits pour un seul nœud (Kustomize) | Application `epouvante`, vague 3 |
+| [`app/pme/images/`](app/pme/images/kustomization.yaml) | Images publiées par la CI : tag de commit et empreinte. Seul fichier modifié par une PR de déploiement ([cicd.md](../docs/01-processus/cicd.md#mise-en-production-en-deux-pull-requests)) | CI (job « Branche de déploiement ») |
 | [`monitoring/`](monitoring/) | Prometheus, Grafana, Tempo (tâche 3) | — |
 | [`minikube.sh`](minikube.sh) | Création du cluster et installation d'Argo CD | à la main, une fois |
 | [`verifier.sh`](verifier.sh) | Vérification du cluster déployé | à la main |
@@ -109,7 +110,7 @@ Keycloak connaît son adresse publique (`KC_HOSTNAME=https://auth.epouvante.loca
 | Kyverno `conteneurs-durcis` | Racine en lecture seule, limite mémoire et requête CPU sur tous les conteneurs, y compris d'initialisation | **[B4]** |
 | Kyverno `images-autorisees` | Registres autorisés (projet sur GHCR, Strimzi, CloudNativePG, keycloak-config-cli) et version fixée : `latest` ou étiquette absente refusées | **[B3]** |
 | Kyverno `sondes-obligatoires` | Tout Deployment déclare une sonde de disponibilité et une sonde de vie | **[B5]** |
-| Kyverno `images-signees` | Signature Cosign *keyless* par la CI du dépôt, en mode **audit** | aucun : les images ne sont pas encore signées (tâche 2) |
+| Kyverno `images-signees` | Signature Cosign *keyless* par `.github/workflows/images.yml` du dépôt, en mode **audit** | aucun : les images déployées sont encore construites en local, donc non signées |
 
 Les politiques sont testées sans cluster : 19 cas, conformes et fautifs, avec `kyverno test k8s/securite/kyverno/tests`. Chaque règle a été dégradée une à une (11 mutations) : chaque mutation fait échouer au moins un cas.
 
@@ -161,7 +162,7 @@ Parcours fait à la main dans le navigateur le 17/12/2026 : alice choisit la cat
 |---|---|
 | Sur Minikube, Argo CD juge sain un `LoadBalancer` ou un Ingress sans adresse externe ([valeurs d'Argo CD](argocd/valeurs/argocd.yaml)) : sans `minikube tunnel`, l'adresse n'arrive jamais et les vagues suivantes resteraient bloquées | Règle propre à Minikube, à retirer sur un cluster doté d'un vrai répartiteur de charge |
 | Un seul nœud : PodDisruptionBudget, répartition entre nœuds et réplication Kafka à 3 ne sont pas éprouvés | Variante `base` sur un cluster de plusieurs nœuds |
-| Images construites en local, non signées : `images-signees` reste en audit | Tâche 2 : publication GHCR et signature Cosign par la CI, puis politique en mode `Deny` |
+| Images construites en local, non signées : `images-signees` reste en audit | Publication et signature écrites (`images.yml`) : après la première PR de déploiement, vérifier la signature sur le cluster, puis passer la politique en `Deny` |
 | Secrets Kubernetes non chiffrés dans etcd | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : chiffrement au repos |
 | Comptes Kafka en SCRAM : mot de passe partagé entre le client et le broker | Plan de remédiation : authentification mTLS par certificat client |
 | Derrière Traefik, trafic interne en HTTP (Traefik vers les services, services vers Keycloak pour les clés) : seules les NetworkPolicies le protègent | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : mTLS entre pods |

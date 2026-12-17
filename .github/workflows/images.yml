@@ -1,0 +1,176 @@
+# =============================================================================
+# Étape ② : image d'un composant. Appelé par pipeline.yml sur une pull request vers main, une fois l'étape ①
+# verte, pour chaque composant modifié.
+#
+#   construction sans cache ► Trivy ► SBOM (Syft) ► publication GHCR ► signature Cosign de l'empreinte
+#   ► SBOM attaché comme attestation signée ► vérification de la signature
+#
+# Tag : 7 premiers caractères du commit de tête de la PR (jamais « latest »). L'image est désignée ensuite
+# par son empreinte (sha256), que le job « deploiement » de pipeline.yml écrit dans k8s/app/pme/images/.
+# Signature sans clé (keyless) : Sigstore émet un certificat pour l'identité OIDC de ce workflow ; aucune
+# clé privée à garder. La politique Kyverno images-signees vérifie cette identité à l'admission.
+# =============================================================================
+name: Image
+
+on:
+  workflow_call:
+    inputs:
+      composant:
+        description: troc, notification, frontend ou keycloak
+        type: string
+        required: true
+      tag:
+        description: 7 premiers caractères du commit de tête de la PR
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  SYFT_IMAGE: anchore/syft:v1.58.0
+  COSIGN_VERSION: v3.1.6
+  # Identité attendue dans le certificat de signature : ce workflow, dans ce dépôt
+  IDENTITE: ^https://github\.com/Yann-bg/petite-maison-epouvante/\.github/workflows/images\.yml@.+$
+  EMETTEUR: https://token.actions.githubusercontent.com
+
+jobs:
+  image:
+    name: Image ${{ inputs.composant }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # publier sur GHCR
+      id-token: write # jeton OIDC présenté à Sigstore pour la signature sans clé
+    steps:
+      # Commit de tête de la PR, celui que désigne le tag (le checkout par défaut est un commit de fusion temporaire)
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Dossier et nom de l'image
+        id: i
+        env:
+          COMPOSANT: ${{ inputs.composant }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$COMPOSANT" in
+            troc | notification) dossier="services/$COMPOSANT" ;;
+            frontend | keycloak) dossier="$COMPOSANT" ;;
+            *) echo "::error::Composant inconnu : $COMPOSANT"; exit 1 ;;
+          esac
+          [[ "$TAG" =~ ^[0-9a-f]{7}$ ]] || { echo "::error::Tag invalide : $TAG"; exit 1; }
+          # GHCR n'accepte que des minuscules (le propriétaire du dépôt est Yann-bg)
+          nom="ghcr.io/${GITHUB_REPOSITORY,,}/$COMPOSANT"
+          { echo "dossier=$dossier"; echo "nom=$nom"; echo "image=$nom:$TAG"; } >> "$GITHUB_OUTPUT"
+
+      # --pull --no-cache : images de base et paquets système relus à chaque fois (correctifs de sécurité)
+      - name: Construire l'image
+        env:
+          IMAGE: ${{ steps.i.outputs.image }}
+          DOSSIER: ${{ steps.i.outputs.dossier }}
+          REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker build --pull --no-cache \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            -t "$IMAGE" "$DOSSIER"
+
+      - name: Cache de la base de vulnérabilités Trivy
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}-${{ inputs.composant }}
+          restore-keys: trivy-db-
+
+      # Même règle que l'analyse des dépendances : une vulnérabilité HIGH ou CRITICAL corrigible bloque.
+      # Une vulnérabilité sans correctif figure au rapport et au plan de remédiation (docs/03-securite/).
+      - name: Scanner l'image (Trivy)
+        env:
+          IMAGE: ${{ steps.i.outputs.image }}
+        run: |
+          mkdir -p rapports
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$GITHUB_WORKSPACE:/repo" \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" image --quiet "$@" "$IMAGE"
+          }
+          trivy --format json --output "/repo/rapports/trivy-image.json"
+          trivy --skip-db-update --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+
+      - name: Inventaire des composants (SBOM SPDX, Syft)
+        env:
+          IMAGE: ${{ steps.i.outputs.image }}
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$SYFT_IMAGE" \
+            "docker:$IMAGE" -o spdx-json > rapports/sbom.spdx.json
+          echo "Paquets inventoriés : $(jq '.packages | length' rapports/sbom.spdx.json)"
+
+      - name: Publier sur GHCR
+        id: p
+        env:
+          IMAGE: ${{ steps.i.outputs.image }}
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          # Empreinte attribuée par le registre : seule référence immuable
+          empreinte=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE" | cut -d@ -f2)
+          [[ "$empreinte" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Empreinte illisible : $empreinte"; exit 1; }
+          echo "empreinte=$empreinte" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+
+      # Signature et attestation portent sur l'empreinte, jamais sur le tag (réinscriptible)
+      - name: Signer l'image et attester son SBOM (Cosign, sans clé)
+        env:
+          REFERENCE: ${{ steps.i.outputs.nom }}@${{ steps.p.outputs.empreinte }}
+        run: |
+          cosign sign --yes "$REFERENCE"
+          cosign attest --yes --type spdxjson --predicate rapports/sbom.spdx.json "$REFERENCE"
+
+      - name: Vérifier la signature et l'attestation publiées
+        env:
+          REFERENCE: ${{ steps.i.outputs.nom }}@${{ steps.p.outputs.empreinte }}
+        run: |
+          cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" \
+            "$REFERENCE" > /dev/null
+          cosign verify-attestation --type spdxjson --certificate-identity-regexp "$IDENTITE" \
+            --certificate-oidc-issuer "$EMETTEUR" "$REFERENCE" > /dev/null
+          echo "Signature et attestation SBOM vérifiées : $REFERENCE"
+
+      # Lu par le job « deploiement » de pipeline.yml : composant, nom, tag, empreinte
+      - name: Référence publiée
+        env:
+          COMPOSANT: ${{ inputs.composant }}
+          NOM: ${{ steps.i.outputs.nom }}
+          TAG: ${{ inputs.tag }}
+          EMPREINTE: ${{ steps.p.outputs.empreinte }}
+        run: |
+          mkdir -p reference
+          echo "$COMPOSANT $NOM $TAG $EMPREINTE" > "reference/$COMPOSANT.txt"
+          {
+            echo "### Image $COMPOSANT"
+            echo
+            echo "\`$NOM:$TAG@$EMPREINTE\`"
+            echo
+            echo "Trivy : aucune vulnérabilité HIGH ou CRITICAL corrigible. Signée (Cosign, sans clé), SBOM SPDX attesté."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ inputs.composant }}
+          path: reference/
+          retention-days: 7
+
+      - name: Archiver la preuve (rapport Trivy, SBOM)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: preuve-image-${{ inputs.composant }}-${{ github.run_id }}
+          path: rapports/
+          if-no-files-found: ignore
+          retention-days: 90

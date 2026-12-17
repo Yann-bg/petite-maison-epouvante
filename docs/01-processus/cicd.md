@@ -13,18 +13,19 @@
 | 1 | Lint des workflows | PR | oui | `pipeline.yml` |
 | 1 | Manifestes Kubernetes : rendu Kustomize, tests des politiques Kyverno, politiques appliquées aux manifestes de l'application | PR, fusion, nuit | oui | `pipeline.yml` |
 | 1 bis | Quality Gate Sonar (reprend la couverture des jobs de service) | après l'étape 1 | oui | `sonar.yml` |
-| 2 | Images des composants modifiés : build, scan Trivy, SBOM, signature Cosign, publication GHCR (tag = 7 premiers caractères du commit) ; pousse la branche de déploiement et affiche le lien de la PR | PR vers `main` | oui | *à venir* |
+| 2 | Images des composants modifiés : build sans cache, scan Trivy, SBOM Syft, publication GHCR (tag = 7 premiers caractères du commit), signature Cosign de l'empreinte et SBOM attesté ; pousse la branche de déploiement et affiche le lien de la PR | PR vers `main` (branche du dépôt, hors PR de déploiement) | oui | `images.yml`, `pipeline.yml` |
+| 2 bis | Vérification du déploiement : la PR ne change que `k8s/app/pme/images/`, chaque image est désignée par empreinte, signée par `images.yml` et accompagnée de son SBOM attesté | PR de déploiement vers `main` | oui | `pipeline.yml` |
 | 3 | DAST OWASP ZAP sur l'application déployée | PR vers `main` | oui (alertes High) | *à venir* |
 | 4 | Déploiement GitOps : PR de déploiement (nouveau tag dans `k8s/`) fusionnée dans `main`, puis Argo CD, dans le cluster, tire `k8s/` ; la CI n'a aucun accès au cluster ([ADR 005](../decisions/005-gitops-argocd.md)) | fusion de la PR de déploiement | — | [k8s/argocd/](../../k8s/argocd/) |
 
 ## Mise en production en deux pull requests
 
-*Conception retenue ; à réaliser (étape 2 du pipeline).*
+*Écrite et contrôlée en local (actionlint, rendu Kustomize, mise à jour des empreintes, politiques Kyverno). La première exécution réelle aura lieu sur la prochaine PR `dev` → `main` : ce paragraphe sera alors complété par ce qui a été constaté.*
 
 | PR | Contenu | Ce que fait la CI |
 |---|---|---|
-| 1. `dev` → `main` | Le code | Étape 1 complète, puis étape 2 : chaque composant modifié est construit sans cache, scanné, signé et publié sur GHCR sous `<composant>:<7 caractères du commit>`. La CI pousse ensuite une branche `deploiement/<commit>` qui ne change que le bloc `images:` de `k8s/app/pme/kustomization.yaml` (tag et empreinte `sha256`), et affiche le lien pour ouvrir la PR 2 |
-| 2. `deploiement/<commit>` → `main` | Le nouveau tag | Étape 1 (aucun service reconstruit : seul `k8s/` change ; le job « Manifestes Kubernetes » valide le rendu). Une fois fusionnée, Argo CD déploie |
+| 1. `dev` → `main` | Le code | Étape 1 complète, puis étape 2 ([`images.yml`](../../.github/workflows/images.yml), un job par composant modifié) : construction sans cache, Trivy, SBOM, publication sur GHCR sous `<composant>:<7 caractères du commit>`, signature. Le job « Branche de déploiement » pousse ensuite `deploiement/<commit>`, qui ne change que [`k8s/app/pme/images/kustomization.yaml`](../../k8s/app/pme/images/kustomization.yaml) (tag et empreinte `sha256`, écrits par `kustomize edit set image`), et affiche le lien de la PR 2 dans le résumé du run |
+| 2. `deploiement/<commit>` → `main` | Les empreintes | Étape 1 (aucun service reconstruit : seul `k8s/` change ; « Manifestes Kubernetes » valide le rendu), puis « Vérification du déploiement » (fichier unique modifié, signatures et SBOM vérifiés). Une fois fusionnée, Argo CD déploie |
 
 Pourquoi ce découpage :
 
@@ -36,13 +37,16 @@ Points de conception :
 
 - **Lien plutôt que PR automatique.** Une PR créée avec le `GITHUB_TOKEN` ne déclenche aucun workflow : Verdict ne tournerait jamais et la PR resterait bloquée. La PR 2 est donc ouverte par une personne, à partir du lien.
 - **Tag = commit de tête de la PR** (`pull_request.head.sha`), et non `GITHUB_SHA`, qui désigne sur une PR un commit de fusion temporaire.
-- **Image désignée par son empreinte.** Le manifeste fixe l'empreinte en plus du tag : un tag peut être réécrit, pas une empreinte. Cosign signe l'empreinte. Une fois les images signées, la politique Kyverno `images-signees` passe du mode audit au refus.
+- **Image désignée par son empreinte.** Le manifeste fixe l'empreinte en plus du tag : un tag peut être réécrit, pas une empreinte. Cosign signe l'empreinte, sans clé : Sigstore émet un certificat pour l'identité OIDC de `images.yml`, et c'est cette identité que vérifient la CI et Kyverno. La politique `images-signees` passera du mode audit au refus une fois les quatre images publiées et la vérification constatée sur le cluster.
+- **Scan de l'image.** Même règle que pour les dépendances : une vulnérabilité HIGH ou CRITICAL corrigible bloque la publication. Une vulnérabilité sans correctif reste au rapport (archivé 90 jours) et au [plan de remédiation](../03-securite/plan-remediation.md).
+- **Composant non publié.** Un composant absent du fichier des images garde l'image de la base, construite en local par `k8s/minikube.sh`.
 - **PR venant d'un fork.** Le jeton y est en lecture seule : la publication n'est tentée que pour une branche du dépôt.
 
-Actions manuelles prévues :
+Actions manuelles :
 
 - passer chaque paquet GHCR en **public** après sa première publication (GHCR crée les paquets privés, même pour un dépôt public) ;
-- ramener `main` dans `dev` après chaque PR de déploiement, sinon les PR `dev` → `main` suivantes divergent.
+- ramener `main` dans `dev` après chaque PR de déploiement, sinon les PR `dev` → `main` suivantes divergent ;
+- ouvrir la PR 2 **après** la fusion de la PR 1 : avant, sa comparaison avec `main` contiendrait aussi tout le code.
 
 ## Une CI par service (microservices)
 

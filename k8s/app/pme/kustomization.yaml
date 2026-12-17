@@ -9,6 +9,10 @@ kind: Kustomization
 resources:
   - ../base
 
+# Images publiées par la CI (tag de commit et empreinte), mises à jour par les PR de déploiement
+components:
+  - images
+
 patches:
   - target: { kind: KafkaNodePool, name: mixte }
     patch: |
