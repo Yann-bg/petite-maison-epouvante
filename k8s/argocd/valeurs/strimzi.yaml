@@ -1,0 +1,10 @@
+# Opérateur Strimzi 1.4 (ADR 004), installé dans son namespace et limité au namespace de l'application.
+watchNamespaces: [epouvante]
+# Contextes de sécurité conformes au niveau « restricted » de Pod Security Admission
+# pour tous les pods créés par l'opérateur (Kafka, opérateur d'entités, Kafka Exporter)
+extraEnvs:
+  - name: STRIMZI_POD_SECURITY_PROVIDER_CLASS
+    value: restricted
+resources:
+  requests: { cpu: 100m, memory: 384Mi }
+  limits: { cpu: "1", memory: 384Mi }

@@ -1,0 +1,15 @@
+# cert-manager 1.21 : émission et renouvellement des certificats (k8s/securite/certificats.yaml).
+crds:
+  enabled: true
+  keep: true # supprimer le chart ne supprime pas les certificats
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }

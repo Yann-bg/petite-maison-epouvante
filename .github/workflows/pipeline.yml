@@ -1,7 +1,7 @@
 # =============================================================================
 # Chef d'orchestre de la CI/CD.
 #
-#   détection ─► ① CI troc · CI notification · CI keycloak · CI frontend · Sécurité · Lint  (en parallèle)
+#   détection ─► ① CI troc · CI notification · CI keycloak · CI frontend · Sécurité · Lint · Manifestes k8s  (en parallèle)
 #                       │ couverture et classes compilées (artefacts)
 #                       ▼
 #                  Qualité (Sonar)
@@ -16,7 +16,10 @@
 # Après chaque fusion (push sur dev/main) et chaque nuit, tout est reconstruit : deux PR vertes
 # séparément peuvent casser ensemble, et de nouvelles CVE apparaissent sans changement de code.
 #
-# À venir : ② Images (build, Trivy, SBOM, signature Cosign) ► ③ DAST ZAP ► ④ Argo CD.
+# « Manifestes Kubernetes » rend k8s/ et lui applique les politiques Kyverno, sans cluster.
+# Le déploiement lui-même est tiré par Argo CD depuis le dépôt : la CI n'a aucun accès au cluster.
+#
+# À venir : ② Images (build, Trivy, SBOM, signature Cosign) ► ③ DAST ZAP.
 # =============================================================================
 name: Pipeline
 
@@ -152,6 +155,34 @@ jobs:
       - name: Vérifier la syntaxe et les expressions des workflows
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color
 
+  # Manifestes rendus par Kustomize (comme Argo CD), tests des politiques Kyverno dans les deux sens,
+  # puis politiques appliquées aux manifestes de l'application : un Deployment non conforme est refusé
+  # ici, avant d'être refusé à l'admission dans le cluster.
+  manifestes-k8s:
+    name: Manifestes Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KYVERNO: ghcr.io/kyverno/kyverno-cli:v1.20.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rendre les manifestes (Kustomize)
+        run: |
+          mkdir -p rendu
+          kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/app/pme > rendu/app.yaml
+          kubectl kustomize k8s/securite > rendu/securite.yaml
+          kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/argocd > rendu/argocd.yaml
+          grep -c '^kind:' rendu/*.yaml
+      - name: Tester les politiques Kyverno (ressources conformes et fautives)
+        run: docker run --rm -v "$PWD:/repo:ro" --workdir /repo "$KYVERNO" test k8s/securite/kyverno/tests
+      - name: Appliquer les politiques aux manifestes de l'application
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --workdir /repo "$KYVERNO" apply \
+            k8s/securite/kyverno/conteneurs-durcis.yaml \
+            k8s/securite/kyverno/images-autorisees.yaml \
+            k8s/securite/kyverno/sondes-obligatoires.yaml \
+            --resource rendu/app.yaml --values-file k8s/securite/kyverno/tests/valeurs.yaml
+
   # ---------------------------------------------------------------------------
   # Verdict : un seul contrôle à exiger dans la protection de branche.
   # Échoue si un job a échoué ou a été annulé ; un composant ignoré (absent ou non modifié) est accepté.
@@ -160,7 +191,7 @@ jobs:
   verdict:
     name: Verdict
     if: always()
-    needs: [detection, ci-troc, ci-notification, ci-keycloak, ci-frontend, securite, sonar, lint-pipeline]
+    needs: [detection, ci-troc, ci-notification, ci-keycloak, ci-frontend, securite, sonar, lint-pipeline, manifestes-k8s]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les contrôles doivent être verts

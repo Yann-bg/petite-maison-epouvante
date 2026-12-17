@@ -1,0 +1,39 @@
+# Seules des images de provenance connue, et d'une version fixée, s'exécutent dans le namespace :
+#   - images du projet (GHCR), construites et analysées par la CI ;
+#   - images officielles des opérateurs (Strimzi, CloudNativePG) et de keycloak-config-cli.
+# Une étiquette « latest » ou absente est refusée : la version déployée doit être celle du dépôt (GitOps).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: images-autorisees
+  annotations:
+    policies.kyverno.io/title: Images autorisées
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: epouvante }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: images
+      expression: >-
+        (object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : []))
+        .map(c, c.image)
+    - name: registres
+      expression: >-
+        ['ghcr.io/yann-bg/petite-maison-epouvante/', 'quay.io/strimzi/', 'ghcr.io/cloudnative-pg/',
+        'docker.io/adorsys/keycloak-config-cli:']
+  validations:
+    - expression: >-
+        variables.images.all(i, variables.registres.exists(r, i.startsWith(r)))
+      messageExpression: >-
+        'Image non autorisée : ' + variables.images.filter(i, !variables.registres.exists(r, i.startsWith(r))).join(', ')
+    - expression: >-
+        variables.images.all(i, i.contains('@sha256:') || (i.split('/')[i.split('/').size() - 1].contains(':')
+        && !i.endsWith(':latest')))
+      message: Chaque image doit avoir une version fixée (ni « latest » ni étiquette absente).

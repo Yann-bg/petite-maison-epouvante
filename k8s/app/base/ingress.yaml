@@ -1,0 +1,85 @@
+# =============================================================================
+# Point d'entrée unique (Traefik). TLS terminé par Traefik avec un certificat émis par cert-manager
+# (secret epouvante-tls, créé à partir de l'annotation cluster-issuer). TLS 1.3 au minimum et
+# redirection HTTP → HTTPS : réglages globaux de Traefik (k8s/argocd/valeurs/traefik.yaml).
+# Middlewares (k8s/securite/traefik.yaml) : en-têtes de sécurité dont HSTS, limitation de débit.
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: epouvante
+  annotations:
+    cert-manager.io/cluster-issuer: epouvante-ac
+    cert-manager.io/private-key-algorithm: ECDSA
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: epouvante-entetes-securite@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [epouvante.local, auth.epouvante.local]
+      secretName: epouvante-tls
+  rules:
+    - host: epouvante.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { name: http } }
+---
+# API : mêmes en-têtes, plus une limitation de débit par adresse IP (déni de service, robots)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: epouvante-api
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      epouvante-entetes-securite@kubernetescrd,epouvante-limite-debit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [epouvante.local]
+      secretName: epouvante-tls
+  rules:
+    - host: epouvante.local
+      http:
+        paths:
+          - path: /api/troc
+            pathType: Prefix
+            backend:
+              service: { name: troc, port: { name: http } }
+          - path: /api/notifications
+            pathType: Prefix
+            backend:
+              service: { name: notification, port: { name: http } }
+---
+# Keycloak sur sa propre origine (auth.epouvante.local) : un script injecté dans l'interface ne peut pas
+# lire les pages de Keycloak ni ses cookies de session (politique de même origine).
+# Seuls les chemins publics sont routés : /realms (OIDC, pages de connexion) et /resources (styles, scripts).
+# La console d'administration (/admin) n'est pas exposée.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      epouvante-entetes-securite@kubernetescrd,epouvante-limite-debit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [auth.epouvante.local]
+      secretName: epouvante-tls
+  rules:
+    - host: auth.epouvante.local
+      http:
+        paths:
+          - path: /realms
+            pathType: Prefix
+            backend:
+              service: { name: keycloak, port: { name: http } }
+          - path: /resources
+            pathType: Prefix
+            backend:
+              service: { name: keycloak, port: { name: http } }

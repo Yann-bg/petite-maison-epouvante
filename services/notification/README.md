@@ -127,7 +127,7 @@ Port de gestion **8081** (sondes `/actuator/health/liveness` et `/readiness`, m�
 | `notification_evenements_recus_total{resultat}` | `traite`, `doublon` (idempotence à l'œuvre), `rejete` (envoyé au rebut) |
 | `notification_notifications_creees_total` | Notifications créées |
 | `notification_evenements_echecs_total` | Essais échoués sur erreur passagère. **Une valeur qui croît signale une consommation bloquée** (alerte Prometheus) |
-| `kafka_consumer_fetch_manager_records_lag_max` | Plus grand retard (en messages) vu par ce consommateur sur ses partitions. Vue du cluster : `kafka_consumergroup_lag` du Kafka Exporter de Strimzi, activé avec les manifestes `k8s/` |
+| `kafka_consumer_fetch_manager_records_lag_max` | Plus grand retard (en messages) vu par ce consommateur sur ses partitions. Vue du cluster : `kafka_consumergroup_lag_sum{consumergroup="notification"}` du composant *Extra Metrics* de Strimzi ([k8s/](../../k8s/README.md#kafka--topics-et-droits)), mesuré à 0 après le parcours complet |
 | `http_server_requests_seconds` | Latence et erreurs de l'API (indicateur I3) |
 
 **Traces de bout en bout (ENF-09).** Le consommateur lit l'en-tête W3C `traceparent` écrit par le relais du troc et démarre un span `annonce.publiee process` enfant de celui-ci. Dans Tempo, une seule trace va du `POST /api/troc/annonces` au traitement de l'événement par ce service. La propagation est faite à la main, comme côté producteur : l'observation automatique du conteneur Kafka interroge le cluster par un client d'administration, ce qui demanderait un droit Kafka supplémentaire.

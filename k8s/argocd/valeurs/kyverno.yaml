@@ -1,0 +1,17 @@
+# Kyverno 1.20 : politiques d'admission (k8s/securite/kyverno). Un réplica par contrôleur sous Minikube.
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { memory: 384Mi }
+backgroundController:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+cleanupController:
+  enabled: false
+reportsController:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }

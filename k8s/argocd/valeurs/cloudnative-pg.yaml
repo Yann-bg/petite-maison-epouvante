@@ -1,0 +1,4 @@
+# Opérateur CloudNativePG 1.31 : une base PostgreSQL par service (ADR 002).
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 256Mi }

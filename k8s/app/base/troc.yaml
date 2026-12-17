@@ -1,0 +1,171 @@
+# =============================================================================
+# Service troc (US-01 à US-04). Configuration : services/troc/README.md § Configuration.
+# Secrets lus, jamais écrits dans le dépôt : base (CloudNativePG), Kafka (Strimzi : KafkaUser et AC du cluster).
+# =============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: troc
+automountServiceAccountToken: false # le service n'appelle pas l'API Kubernetes
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: troc
+data:
+  # Base dédiée, TLS vérifié : certificat du serveur signé par l'AC de troc-db (secret troc-db-ca)
+  TROC_DB_URL: jdbc:postgresql://troc-db-rw:5432/troc?sslmode=verify-full&sslrootcert=/etc/troc-db/ca.crt
+  KAFKA_SERVEURS: evenements-kafka-bootstrap:9093
+  SPRING_KAFKA_SECURITY_PROTOCOL: SASL_SSL
+  SPRING_KAFKA_PROPERTIES_SASL_MECHANISM: SCRAM-SHA-512
+  SPRING_KAFKA_SSL_TRUST_STORE_LOCATION: file:/etc/kafka-ac/ca.p12
+  SPRING_KAFKA_SSL_TRUST_STORE_TYPE: PKCS12
+  # Émetteur = adresse publique inscrite dans « iss » ; clés publiques lues sur l'adresse interne
+  KEYCLOAK_EMETTEUR: https://auth.epouvante.local/realms/epouvante
+  KEYCLOAK_JWKS: http://keycloak:8080/realms/epouvante/protocol/openid-connect/certs
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: troc
+  labels:
+    app.kubernetes.io/name: troc
+    app.kubernetes.io/component: api
+spec:
+  # Pas de « replicas » : le HPA ci-dessous en décide (sinon Argo CD le remettrait à chaque synchronisation)
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: troc
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # capacité conservée pendant une mise à jour
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: troc
+        app.kubernetes.io/component: api
+    spec:
+      serviceAccountName: troc
+      automountServiceAccountToken: false
+      # > préarrêt (5 s) + arrêt gracieux de Spring (20 s) : les requêtes en cours se terminent
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # utilisateur créé par le Dockerfile
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: troc
+      containers:
+        - name: troc
+          image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: gestion
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: troc
+          env:
+            - name: TROC_DB_UTILISATEUR
+              valueFrom:
+                secretKeyRef: { name: troc-db-app, key: username }
+            - name: TROC_DB_MOT_DE_PASSE
+              valueFrom:
+                secretKeyRef: { name: troc-db-app, key: password }
+            - name: SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG
+              valueFrom:
+                secretKeyRef: { name: troc, key: sasl.jaas.config } # généré par le KafkaUser troc
+            - name: SPRING_KAFKA_SSL_TRUST_STORE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: evenements-cluster-ca-cert, key: ca.password }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 768Mi } # tas Java : 75 % de la limite (Dockerfile)
+          # Démarrage (migrations Flyway comprises) : jusqu'à 150 s avant que la sonde de vie prenne le relais
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: gestion }
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: gestion }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: gestion }
+            periodSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 } # laisse Traefik retirer le pod avant le début de l'arrêt
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp } # répertoire de travail de Tomcat
+            - { name: kafka-ac, mountPath: /etc/kafka-ac, readOnly: true }
+            - { name: base-ac, mountPath: /etc/troc-db, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: kafka-ac
+          secret:
+            secretName: evenements-cluster-ca-cert # AC du cluster Kafka, publiée par Strimzi
+            items: [{ key: ca.p12, path: ca.p12 }]
+        - name: base-ac
+          secret:
+            secretName: troc-db-ca # AC de la base, publiée par CloudNativePG
+            items: [{ key: ca.crt, path: ca.crt }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: troc
+  labels:
+    app.kubernetes.io/name: troc
+spec:
+  selector:
+    app.kubernetes.io/name: troc
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: troc
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: troc }
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 } # en % de la requête CPU (250m)
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300 # pas de va-et-vient après un pic
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: troc
+spec:
+  minAvailable: 1 # un drain de nœud ne coupe jamais tout le service
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: troc

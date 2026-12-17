@@ -11,10 +11,38 @@
 | 1 | Tests du realm Keycloak sur un Keycloak réel (« CI keycloak ») | PR (`keycloak/` modifié), fusion, nuit | oui | `ci-java.yml` |
 | 1 | Secrets, dépendances, IaC, SAST | PR, fusion, nuit, chaque lundi | oui | `securite.yml` |
 | 1 | Lint des workflows | PR | oui | `pipeline.yml` |
+| 1 | Manifestes Kubernetes : rendu Kustomize, tests des politiques Kyverno, politiques appliquées aux manifestes de l'application | PR, fusion, nuit | oui | `pipeline.yml` |
 | 1 bis | Quality Gate Sonar (reprend la couverture des jobs de service) | après l'étape 1 | oui | `sonar.yml` |
-| 2 | Images : build, scan, SBOM, signature, publication GHCR | PR vers `main` | oui | *à venir* |
+| 2 | Images des composants modifiés : build, scan Trivy, SBOM, signature Cosign, publication GHCR (tag = 7 premiers caractères du commit) ; pousse la branche de déploiement et affiche le lien de la PR | PR vers `main` | oui | *à venir* |
 | 3 | DAST OWASP ZAP sur l'application déployée | PR vers `main` | oui (alertes High) | *à venir* |
-| 4 | Déploiement GitOps (Argo CD synchronise `k8s/`) | fusion dans `main` | — | *à venir* |
+| 4 | Déploiement GitOps : PR de déploiement (nouveau tag dans `k8s/`) fusionnée dans `main`, puis Argo CD, dans le cluster, tire `k8s/` ; la CI n'a aucun accès au cluster ([ADR 005](../decisions/005-gitops-argocd.md)) | fusion de la PR de déploiement | — | [k8s/argocd/](../../k8s/argocd/) |
+
+## Mise en production en deux pull requests
+
+*Conception retenue ; à réaliser (étape 2 du pipeline).*
+
+| PR | Contenu | Ce que fait la CI |
+|---|---|---|
+| 1. `dev` → `main` | Le code | Étape 1 complète, puis étape 2 : chaque composant modifié est construit sans cache, scanné, signé et publié sur GHCR sous `<composant>:<7 caractères du commit>`. La CI pousse ensuite une branche `deploiement/<commit>` qui ne change que le bloc `images:` de `k8s/app/pme/kustomization.yaml` (tag et empreinte `sha256`), et affiche le lien pour ouvrir la PR 2 |
+| 2. `deploiement/<commit>` → `main` | Le nouveau tag | Étape 1 (aucun service reconstruit : seul `k8s/` change ; le job « Manifestes Kubernetes » valide le rendu). Une fois fusionnée, Argo CD déploie |
+
+Pourquoi ce découpage :
+
+- fusionner du code ne déploie rien ;
+- la mise en production est une PR relue, qui passe par Verdict ;
+- le retour arrière est un `git revert` de la PR de déploiement.
+
+Points de conception :
+
+- **Lien plutôt que PR automatique.** Une PR créée avec le `GITHUB_TOKEN` ne déclenche aucun workflow : Verdict ne tournerait jamais et la PR resterait bloquée. La PR 2 est donc ouverte par une personne, à partir du lien.
+- **Tag = commit de tête de la PR** (`pull_request.head.sha`), et non `GITHUB_SHA`, qui désigne sur une PR un commit de fusion temporaire.
+- **Image désignée par son empreinte.** Le manifeste fixe l'empreinte en plus du tag : un tag peut être réécrit, pas une empreinte. Cosign signe l'empreinte. Une fois les images signées, la politique Kyverno `images-signees` passe du mode audit au refus.
+- **PR venant d'un fork.** Le jeton y est en lecture seule : la publication n'est tentée que pour une branche du dépôt.
+
+Actions manuelles prévues :
+
+- passer chaque paquet GHCR en **public** après sa première publication (GHCR crée les paquets privés, même pour un dépôt public) ;
+- ramener `main` dans `dev` après chaque PR de déploiement, sinon les PR `dev` → `main` suivantes divergent.
 
 ## Une CI par service (microservices)
 
@@ -53,8 +81,9 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 | Composants d'interface | Pages Angular avec le vrai routeur et un faux serveur HTTP : requêtes émises, états de chargement, d'erreur et de vide, garde du rôle, jeton joint aux seules API | Vitest, `HttpTestingController`, `RouterTestingHarness` | Étape 1 | I1, I2 |
 | Accessibilité (ENF-07) | Audit WCAG 2.1 A/AA de chaque page (y compris avec erreurs affichées), contraste calculé de chaque paire de couleurs du thème, focus et titres de page | axe-core dans Vitest, calcul WCAG du contraste | Étape 1 | I1 |
 | Sécurité statique | Failles dans le code, dépendances, secrets, IaC | CodeQL, Trivy, Gitleaks | Étape 1 | I2 |
+| Politiques d'admission | Chaque règle Kyverno refuse une ressource fautive et accepte une ressource conforme (19 cas, 11 mutations toutes détectées) ; les manifestes de l'application respectent les règles | Kyverno CLI | Étape 1 | I2 |
 | Sécurité dynamique | Failles à l'exécution (en-têtes, injections) | OWASP ZAP baseline | Étape 3 | I2 |
-| Bout en bout / smoke | Parcours complet sur l'environnement déployé | Script curl et jq | Après déploiement | I4 |
+| Bout en bout / smoke | Parcours complet sur l'environnement déployé : TLS, admission, connexion OIDC, annonce, notification, NetworkPolicies (35 contrôles) | [k8s/verifier.sh](../../k8s/verifier.sh) (curl, openssl, kubectl) | Après déploiement | I4 |
 | Charge | SLO sous charge | k6 (thresholds) | Avant mise en production, et en démonstration | I3 |
 
 ## Outils et indicateurs

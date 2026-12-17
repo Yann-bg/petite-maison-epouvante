@@ -1,0 +1,78 @@
+# =============================================================================
+# Une base PostgreSQL par service (ADR 002), opérée par CloudNativePG.
+# Pour chaque cluster, l'opérateur génère :
+#   - <cluster>-app : compte propriétaire de la base (username, password), mot de passe tiré au hasard ;
+#   - <cluster>-ca  : autorité qui signe le certificat TLS du serveur (vérifié par les clients, sslmode=verify-full).
+# Aucun mot de passe dans le dépôt. Un service ne reçoit que le secret de sa propre base.
+# =============================================================================
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: troc-db
+  labels:
+    app.kubernetes.io/name: troc-db
+    app.kubernetes.io/component: base-de-donnees
+spec:
+  instances: 2 # un primaire, un réplica en streaming ; bascule automatique
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
+  bootstrap:
+    initdb:
+      database: troc
+      owner: troc
+  storage:
+    size: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  inheritedMetadata:
+    labels:
+      app.kubernetes.io/name: troc-db
+      app.kubernetes.io/component: base-de-donnees
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: notification-db
+  labels:
+    app.kubernetes.io/name: notification-db
+    app.kubernetes.io/component: base-de-donnees
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
+  bootstrap:
+    initdb:
+      database: notification
+      owner: notification
+  storage:
+    size: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  inheritedMetadata:
+    labels:
+      app.kubernetes.io/name: notification-db
+      app.kubernetes.io/component: base-de-donnees
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+  labels:
+    app.kubernetes.io/name: keycloak-db
+    app.kubernetes.io/component: base-de-donnees
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak
+  storage:
+    size: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  inheritedMetadata:
+    labels:
+      app.kubernetes.io/name: keycloak-db
+      app.kubernetes.io/component: base-de-donnees

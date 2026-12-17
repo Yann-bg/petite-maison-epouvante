@@ -1,0 +1,45 @@
+# Tests des politiques d'admission, sans cluster : kyverno test k8s/securite/kyverno/tests
+# Chaque règle est vérifiée dans les deux sens : une ressource conforme passe, une ressource fautive échoue.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: politiques-epouvante
+policies:
+  - ../conteneurs-durcis.yaml
+  - ../images-autorisees.yaml
+  - ../sondes-obligatoires.yaml
+resources:
+  - ressources.yaml
+variables: valeurs.yaml
+results:
+  - policy: conteneurs-durcis
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [pod-conforme, pod-docker-hub, pod-latest]
+    result: pass
+  - policy: conteneurs-durcis
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [pod-ecriture-racine, pod-sans-limite-memoire, pod-limite-cpu-seule, pod-sans-requete-cpu,
+      pod-initialisation-fautive]
+    result: fail
+  - policy: images-autorisees
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [pod-conforme, pod-empreinte, pod-ecriture-racine]
+    result: pass
+  - policy: images-autorisees
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [pod-docker-hub, pod-registre-imite, pod-latest, pod-sans-etiquette, pod-initialisation-fautive]
+    result: fail
+  - policy: sondes-obligatoires
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [deploiement-avec-sondes]
+    result: pass
+  - policy: sondes-obligatoires
+    isValidatingPolicy: true
+    kind: Deployment
+    resources: [deploiement-sans-sonde, deploiement-readiness-seule]
+    result: fail

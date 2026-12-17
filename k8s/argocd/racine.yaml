@@ -1,0 +1,32 @@
+# =============================================================================
+# Application racine (motif « app of apps ») : seule ressource appliquée à la main (k8s/minikube.sh).
+# Elle déploie k8s/argocd/ (projets et Applications), qui déploient tout le reste depuis le dépôt.
+# Révision suivie : main (GitOps : ce qui est fusionné dans main est ce qui tourne).
+# Les correctifs ci-dessous imposent la même révision à toutes les Applications : minikube.sh peut
+# ainsi déployer une autre branche (REVISION=feat/k8s) pour la valider avant fusion.
+# =============================================================================
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: racine
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  source:
+    repoURL: https://github.com/Yann-bg/petite-maison-epouvante.git
+    targetRevision: main
+    path: k8s/argocd
+    kustomize:
+      patches:
+        - target: { kind: Application, labelSelector: epouvante.fr/source=depot }
+          patch: |
+            - { op: replace, path: /spec/source/targetRevision, value: main }
+        - target: { kind: Application, labelSelector: epouvante.fr/source=chart }
+          patch: |
+            - { op: replace, path: /spec/sources/1/targetRevision, value: main }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

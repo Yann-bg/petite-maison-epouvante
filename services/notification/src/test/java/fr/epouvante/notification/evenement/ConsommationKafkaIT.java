@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +66,20 @@ class ConsommationKafkaIT extends IntegrationBase {
 
     private List<Map<String, Object>> notificationsDe(String membre) {
         return jdbc.queryForList("select * from notification where destinataire = ?", membre);
+    }
+
+    /**
+     * En cluster, le KafkaUser du service n'a le droit de lire que dans le groupe « notification »
+     * (k8s/app/base/kafka.yaml). Un autre nom de groupe y serait refusé (GroupAuthorizationException) : défaut
+     * constaté au premier déploiement, l'identifiant de l'écouteur remplaçait le groupe de la configuration.
+     */
+    @Test
+    void leConsommateurLitDansLeGroupeNotification() {
+        try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG,
+            String.join(",", kafka.getBootstrapServers())))) {
+            await().atMost(DELAI).ignoreExceptions().untilAsserted(() -> assertThat(admin.describeConsumerGroups(List.of("notification"))
+                .all().get().get("notification").members()).isNotEmpty());
+        }
     }
 
     @Test

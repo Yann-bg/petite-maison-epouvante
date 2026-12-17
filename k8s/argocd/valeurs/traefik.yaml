@@ -1,0 +1,32 @@
+# Traefik 3.8 (chart traefik 43.3.0) : point d'entrée unique du cluster.
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+ports:
+  web:
+    # Tout accès en HTTP est redirigé de façon permanente vers HTTPS
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+# TLS 1.3 au minimum pour tous les routeurs (option « default » : aucune annotation nécessaire)
+tlsOptions:
+  default:
+    minVersion: VersionTLS13
+providers:
+  kubernetesCRD:
+    allowCrossNamespace: false # un Ingress n'utilise que les middlewares de son namespace
+  kubernetesIngress:
+    publishedService:
+      enabled: true
+accessLog:
+  enabled: true # journal des accès : adresse, route, code, durée
+service:
+  spec:
+    type: LoadBalancer # Minikube : adresse 127.0.0.1 avec « minikube tunnel »
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: "1", memory: 256Mi }

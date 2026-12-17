@@ -1,0 +1,29 @@
+# cert-manager 1.21 : certificats de l'Ingress (valeurs/cert-manager.yaml)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  labels:
+    epouvante.fr/source: chart # révision réglée par l'Application racine (racine.yaml)
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: plateforme
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  sources:
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      targetRevision: v1.21.3
+      helm:
+        releaseName: cert-manager
+        valueFiles: [$valeurs/k8s/argocd/valeurs/cert-manager.yaml]
+    - repoURL: https://github.com/Yann-bg/petite-maison-epouvante.git
+      targetRevision: main
+      ref: valeurs
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
