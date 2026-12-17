@@ -53,13 +53,14 @@ Flux répond aussi aux besoins. Argo CD l'emporte pour la démonstration et l'ex
 - ✅ Les manifestes que lit Argo CD sont contrôlés à chaque PR. Le job « Manifestes Kubernetes » les rend avec les mêmes options qu'Argo CD et leur applique les politiques Kyverno. Trivy analyse l'IaC.
 - ✅ La même idée s'applique à la configuration de Keycloak. Un Job lancé après chaque synchronisation réapplique le realm du dépôt, et une modification manuelle est annulée **[F1]**.
 - ✅ Retour arrière : annuler le commit (`git revert`) dans `main`.
-- ⚠️ **Mesures à faire** :
-  - synchronisation complète d'un cluster vierge par Argo CD ;
-  - durée de cette synchronisation ;
-  - annulation d'un `kubectl edit` par `selfHeal` ;
-  - refus d'une ressource hors projet.
-
-  Le cluster vérifié jusqu'ici (35/35, [k8s/](../../k8s/README.md)) a été installé avec `helm` et `kubectl apply`, à partir des mêmes fichiers, car la branche n'était pas encore poussée. Ces mesures seront consignées ici après la fusion de `feat/k8s`.
+- ✅ **Projets : refus mesuré.** Au premier déploiement, Argo CD a refusé le chart cert-manager : `namespace kube-system is not permitted in project 'plateforme'`. Le chart y plaçait par défaut les droits de son élection de leader. La correction garde le projet fermé : l'élection se fait dans le namespace `cert-manager` ([valeurs](../../k8s/argocd/valeurs/cert-manager.yaml)). L'installation par `helm` n'avait rien signalé.
+- ✅ **Dérive annulée (`selfHeal`), mesuré le 17/12/2026** :
+  - une ConfigMap modifiée à la main (`KAFKA_SERVEURS` du troc) est rétablie en 1 s ;
+  - une NetworkPolicy supprimée (`refus-par-defaut`) est recréée en moins d'une seconde.
+- ✅ **L'ordre des vagues a révélé un défaut** que l'installation manuelle masquait. Les NetworkPolicies (vague 2) précèdent maintenant Kafka (vague 3), alors qu'avec Strimzi 1.4, les nœuds Kafka et Extra Metrics lisent un Secret par l'API Kubernetes au démarrage. La sortie bloquée arrêtait Kafka (`Failed to retrieve Secret`), et troc et notification attendaient les secrets Kafka. Elle est désormais ouverte à ces seuls pods ([reseau.yaml](../../k8s/securite/reseau.yaml)).
+- ✅ Après ces corrections, les 8 Applications sont *Synced* et *Healthy*, et `verifier.sh` donne **35 PASS, 0 FAIL** sur le cluster déployé par Argo CD ([rapport](../../k8s/resultats/verification-20261217-111318.txt)).
+- ⚠️ **Mesure restante** : la durée d'un déploiement complet, d'un cluster vierge jusqu'au dernier pod prêt, sans aucune intervention. Les mesures ci-dessus ont demandé des corrections appliquées à la main pendant le diagnostic : elle sera refaite une fois ces corrections dans le dépôt.
+- ⚠️ **Particularité de Minikube** : sans `minikube tunnel`, le Service `LoadBalancer` de Traefik n'a pas d'adresse externe. Argo CD le jugeait donc « Progressing » sans fin, ce qui bloquait les vagues 2 et 3. Une règle de santé propre au POC le juge sain, avec un message qui l'explique ([valeurs d'Argo CD](../../k8s/argocd/valeurs/argocd.yaml)). L'accès réel est vérifié par les contrôles C de `verifier.sh`.
 - ⚠️ Argo CD est un composant de plus à exploiter et à mettre à jour (chart versionné dans `minikube.sh`). Son compte `admin` initial doit être remplacé hors du POC.
 - ⚠️ Les secrets ne sont pas dans le dépôt : l'opérateur les génère, ou ils sont créés une fois à la main (`keycloak-admin`). Une reconstruction complète du cluster crée donc de nouveaux secrets. Une solution de secrets chiffrés (Sealed Secrets ou External Secrets) serait nécessaire en production.
 - ⚠️ Tant que les images ne sont pas publiées par la CI (étape 2 du pipeline), elles sont construites sur le poste et chargées dans Minikube. La chaîne n'est donc pas encore entièrement tirée du dépôt.

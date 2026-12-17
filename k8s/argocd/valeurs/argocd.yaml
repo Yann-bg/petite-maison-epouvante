@@ -23,3 +23,20 @@ configs:
         end
       end
       return hs
+    # Minikube : un Service LoadBalancer (Traefik) n'a d'adresse externe qu'avec « minikube tunnel », lancé sur
+    # le poste. Sans ces deux règles, Argo CD les jugerait « Progressing » pour toujours et bloquerait les vagues
+    # suivantes. L'accès réel par Traefik est vérifié par k8s/verifier.sh (contrôles C).
+    resource.customizations.health.Service: |
+      hs = { status = "Healthy", message = "" }
+      if obj.spec ~= nil and obj.spec.type == "LoadBalancer" then
+        if obj.status == nil or obj.status.loadBalancer == nil or obj.status.loadBalancer.ingress == nil then
+          hs.message = "LoadBalancer sans adresse externe : normal sur Minikube sans « minikube tunnel »"
+        end
+      end
+      return hs
+    resource.customizations.health.networking.k8s.io_Ingress: |
+      hs = { status = "Healthy", message = "" }
+      if obj.status == nil or obj.status.loadBalancer == nil or obj.status.loadBalancer.ingress == nil then
+        hs.message = "Ingress sans adresse externe : normal sur Minikube sans « minikube tunnel »"
+      end
+      return hs
