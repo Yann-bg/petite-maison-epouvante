@@ -151,6 +151,7 @@ Non encore vérifié dans un navigateur : ce sera fait avec le test de bout en b
 | Restriction des projets Argo CD (ressources de niveau cluster) non testée | Proposer une ressource interdite et constater le refus de synchronisation |
 | Un seul nœud : PodDisruptionBudget, répartition entre nœuds et réplication Kafka à 3 ne sont pas éprouvés | Variante `base` sur un cluster de plusieurs nœuds |
 | Images construites en local, non signées : `images-signees` reste en audit | Tâche 2 : publication GHCR et signature Cosign par la CI, puis politique en mode `Deny` |
-| Secrets Kubernetes non chiffrés dans etcd | Plan de remédiation (tâche 4) |
+| Secrets Kubernetes non chiffrés dans etcd | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : chiffrement au repos |
 | Comptes Kafka en SCRAM : mot de passe partagé entre le client et le broker | Plan de remédiation : authentification mTLS par certificat client |
+| Derrière Traefik, trafic interne en HTTP (Traefik vers les services, services vers Keycloak pour les clés) : seules les NetworkPolicies le protègent | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : mTLS entre pods |
 | Supervision (alertes, tableaux de bord) absente | Tâche 3 : `monitoring/` |
