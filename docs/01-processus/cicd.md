@@ -11,10 +11,11 @@
 | 1 | Tests du realm Keycloak sur un Keycloak réel (« CI keycloak ») | PR (`keycloak/` modifié), fusion, nuit | oui | `ci-java.yml` |
 | 1 | Secrets, dépendances, IaC, SAST | PR, fusion, nuit, chaque lundi | oui | `securite.yml` |
 | 1 | Lint des workflows | PR | oui | `pipeline.yml` |
+| 1 | Manifestes Kubernetes : rendu Kustomize, tests des politiques Kyverno, politiques appliquées aux manifestes de l'application | PR, fusion, nuit | oui | `pipeline.yml` |
 | 1 bis | Quality Gate Sonar (reprend la couverture des jobs de service) | après l'étape 1 | oui | `sonar.yml` |
 | 2 | Images : build, scan, SBOM, signature, publication GHCR | PR vers `main` | oui | *à venir* |
 | 3 | DAST OWASP ZAP sur l'application déployée | PR vers `main` | oui (alertes High) | *à venir* |
-| 4 | Déploiement GitOps (Argo CD synchronise `k8s/`) | fusion dans `main` | — | *à venir* |
+| 4 | Déploiement GitOps : Argo CD, dans le cluster, tire `k8s/` depuis `main` ; la CI n'a aucun accès au cluster ([ADR 005](../decisions/005-gitops-argocd.md)) | fusion dans `main` | — | [k8s/argocd/](../../k8s/argocd/) |
 
 ## Une CI par service (microservices)
 
@@ -53,8 +54,9 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 | Composants d'interface | Pages Angular avec le vrai routeur et un faux serveur HTTP : requêtes émises, états de chargement, d'erreur et de vide, garde du rôle, jeton joint aux seules API | Vitest, `HttpTestingController`, `RouterTestingHarness` | Étape 1 | I1, I2 |
 | Accessibilité (ENF-07) | Audit WCAG 2.1 A/AA de chaque page (y compris avec erreurs affichées), contraste calculé de chaque paire de couleurs du thème, focus et titres de page | axe-core dans Vitest, calcul WCAG du contraste | Étape 1 | I1 |
 | Sécurité statique | Failles dans le code, dépendances, secrets, IaC | CodeQL, Trivy, Gitleaks | Étape 1 | I2 |
+| Politiques d'admission | Chaque règle Kyverno refuse une ressource fautive et accepte une ressource conforme (19 cas, 11 mutations toutes détectées) ; les manifestes de l'application respectent les règles | Kyverno CLI | Étape 1 | I2 |
 | Sécurité dynamique | Failles à l'exécution (en-têtes, injections) | OWASP ZAP baseline | Étape 3 | I2 |
-| Bout en bout / smoke | Parcours complet sur l'environnement déployé | Script curl et jq | Après déploiement | I4 |
+| Bout en bout / smoke | Parcours complet sur l'environnement déployé : TLS, admission, connexion OIDC, annonce, notification, NetworkPolicies (35 contrôles) | [k8s/verifier.sh](../../k8s/verifier.sh) (curl, openssl, kubectl) | Après déploiement | I4 |
 | Charge | SLO sous charge | k6 (thresholds) | Avant mise en production, et en démonstration | I3 |
 
 ## Outils et indicateurs

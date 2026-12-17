@@ -4,7 +4,7 @@ Serveur d'identité de la plateforme ([ADR 001](../docs/decisions/001-keycloak.m
 
 | | |
 |---|---|
-| Version | Keycloak **26.8.3** (`quay.io/keycloak/keycloak:26.8.3`), la même en développement, dans les tests et en cluster |
+| Version | Keycloak **26.8.3** (`quay.io/keycloak/keycloak:26.8.3`), la même en développement, dans les tests et en cluster (image optimisée construite à partir de celle-ci, voir [Dockerfile](Dockerfile)) |
 | Exigences | ENF-01 (authentification centralisée, rôles), ENF-03 (RGPD), ENF-07 (français et anglais) ([exigences](../docs/02-poc/exigences.md)) |
 | Stories | Toutes : `MEMBRE` pour US-02, US-05 à US-07 ; `MODERATEUR` pour US-04 ([backlog](../docs/02-poc/backlog.md)) |
 
@@ -14,6 +14,8 @@ Serveur d'identité de la plateforme ([ADR 001](../docs/decisions/001-keycloak.m
 |---|---|
 | [`realm/epouvante-realm.json`](realm/epouvante-realm.json) | **Source unique** de la configuration du realm, importée au premier démarrage |
 | [`comptes-dev.sh`](comptes-dev.sh) | Comptes de démonstration `alice`, `bruno` (MEMBRE) et `modo` (MODERATEUR), poste local seulement |
+| [`Dockerfile`](Dockerfile) | Image du cluster : Keycloak préconstruit pour PostgreSQL (`kc.sh build`), démarré avec `start --optimized` sur une racine en lecture seule |
+| [`config-cli.env`](config-cli.env) | Réglages de keycloak-config-cli, qui réapplique le realm en cluster ; lus à la fois par le Job Kubernetes et par `ImportIdempotentIT` |
 | `src/test/` | Tests du realm : un Keycloak réel importe le fichier, puis on vérifie son comportement (« CI keycloak ») |
 
 ## Le realm en un coup d'œil
@@ -120,7 +122,7 @@ Le port n'est publié que sur `127.0.0.1`. Le realm est importé au premier dém
 
 ```bash
 cd keycloak
-./mvnw verify      # FichierRealmTest (sans Docker), puis RealmEpouvanteIT (Keycloak réel, Testcontainers)
+./mvnw verify      # FichierRealmTest (sans Docker), puis RealmEpouvanteIT et ImportIdempotentIT (Keycloak réel, Testcontainers)
 ./mvnw test        # FichierRealmTest seulement
 ```
 
@@ -137,7 +139,7 @@ cd keycloak
 | Mots de passe | 11 caractères, vide, espaces, plus de 128, égal à l'identifiant, égal à l'e-mail, déjà utilisé : refus ; 12 caractères : accepté |
 | Force brute | Après 5 échecs, le bon mot de passe est refusé et Keycloak signale le compte bloqué, mais la page affiche **le même message** qu'un mauvais mot de passe ; un compte témoin sans échec n'est pas bloqué |
 
-36 tests (5 sans Docker, 31 sur Keycloak réel), environ 40 s en plus du démarrage du conteneur.
+40 tests : 5 sans Docker, 31 sur le realm importé (environ 40 s en plus du démarrage du conteneur), 4 sur l'import idempotent (85 s, mesuré le 16/12/2026).
 
 **Contrôle par mutation.** Sept réglages ont été dégradés dans une copie du fichier, puis la suite relancée :
 
@@ -153,6 +155,23 @@ cd keycloak
 
 La dernière mutation n'était d'abord pas détectée. Le compte modérateur de test recevait `MEMBRE` par son rôle par défaut, et le test passait même sans composite. Le test retire désormais le rôle par défaut avant de vérifier.
 
+### Import idempotent
+
+Au premier démarrage, l'import intégré à Keycloak crée le realm, puis l'ignore s'il existe déjà. Une modification du fichier, ou une modification faite à la main dans la console, resterait donc en place sans que personne le sache. En cluster, le fichier est réappliqué après **chaque** synchronisation d'Argo CD par [keycloak-config-cli](https://github.com/adorsys/keycloak-config-cli) 6.6.0. C'est un Job lancé en crochet `PostSync`, dans [k8s/app/base/keycloak.yaml](../k8s/app/base/keycloak.yaml).
+
+`ImportIdempotentIT` lance l'image de keycloak-config-cli contre un Keycloak réel, avec les réglages de [`config-cli.env`](config-cli.env) :
+
+| Test | Vérifie |
+|---|---|
+| `creeLeRealm` | Un realm absent est créé : chaque réglage simple du fichier se retrouve dans Keycloak, PKCE `S256` compris |
+| `corrigeUneDerive` | Durée du jeton passée à 3 600 s, protection contre la force brute désactivée, politique ramenée à 4 caractères, adresse de retour pirate ajoutée : tout est rétabli au passage suivant |
+| `conserveComptesEtCles` | Un compte créé entre deux passages existe toujours ; les clés de signature (identifiants `kid` du JWKS) sont inchangées, donc les jetons en cours restent valides |
+| `reapplicationSansEffet` | Deux passages successifs laissent le realm et ses clients identiques |
+
+**Défaut trouvé par le test.** Avec ses réglages par défaut, keycloak-config-cli garde une empreinte du fichier et saute l'import si le fichier n'a pas changé. La dérive n'était alors **pas** corrigée : `corrigeUneDerive` échouait (`but was: "length(4)"`). `IMPORT_CACHE_ENABLED=false` force l'application à chaque passage, et les 4 tests passent.
+
+Mesuré en cluster : la durée du jeton, modifiée à la main à 3 600 s, revient à 300 s après le Job (contrôle F1 de [k8s/verifier.sh](../k8s/verifier.sh)).
+
 Pourquoi un module de tests séparé plutôt que des tests dans chaque service : le realm est un composant à part entière, partagé par les deux services. Ses tests tournent dans leur propre job (« CI keycloak »), seulement quand `keycloak/` ou la CI change. Les services, eux, vérifient déjà qu'ils refusent un jeton mal formé (`SecuriteApiIT`), avec des jetons au même format que ceux de Keycloak.
 
 ## Limites du POC et suites prévues
@@ -162,6 +181,6 @@ Pourquoi un module de tests séparé plutôt que des tests dans chaque service :
 | Pas de serveur SMTP : ni vérification de l'e-mail, ni mot de passe oublié | Activer `verifyEmail` et `resetPasswordAllowed` avec un relais SMTP hébergé dans l'UE ([plan de remédiation](../docs/03-securite/plan-remediation.md)) |
 | Mots de passe compromis non refusés | Politique `passwordBlacklist` alimentée par une liste de mots de passe divulgués |
 | Pas de double authentification | OTP ou WebAuthn, au moins exigé pour `MODERATEUR` |
-| `start-dev` : base H2 et HTTP, réservés au poste local | En cluster ([k8s/](../k8s/)) : mode production, base PostgreSQL dédiée, `KC_HOSTNAME`, TLS terminé par Traefik avec les en-têtes de proxy |
+| `start-dev` (base H2, HTTP) sur le poste local | Fait en cluster ([k8s/](../k8s/README.md#keycloak-en-cluster)) : `start --optimized`, base PostgreSQL dédiée en TLS vérifié, `KC_HOSTNAME=https://auth.epouvante.local`, TLS terminé par Traefik, console d'administration non routée. Contrôles C8, C9 et D3 |
 | Image `keycloak:26.8.3` (Trivy 0.77, 16/12/2026) : 0 vulnérabilité HIGH ou CRITICAL corrigible ; 1 HIGH sans correctif, `CVE-2026-91403` (JDK 21 de l'image, retrait de confiance de certificats d'AC eMudhra, statut Red Hat « will_not_fix ») | Pas d'exposition directe : Keycloak n'établit pas de connexion TLS sortante dans le POC. Point repris dans l'[analyse de sécurité](../docs/03-securite/analyse-v1.md) ; scan de l'image dans la CI avec l'étape « images » |
-| L'import ne crée le realm que s'il n'existe pas : une modification du fichier n'est pas appliquée à un realm existant | En cluster, appliquer le fichier à chaque synchronisation Argo CD (import idempotent du type keycloak-config-cli), pour que le fichier reste la seule source |
+| Sur le poste local, l'import intégré ne crée le realm que s'il n'existe pas | Corrigé en cluster par l'[import idempotent](#import-idempotent). En local : `docker compose -f docker/compose.yaml down -v` pour repartir du fichier |

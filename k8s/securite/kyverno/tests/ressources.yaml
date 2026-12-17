@@ -1,0 +1,327 @@
+# Ressources de test des politiques Kyverno (kyverno-test.yaml)
+# Conforme à toutes les règles
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-conforme
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Système de fichiers racine modifiable
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-ecriture-racine
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: false
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Mémoire non limitée
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-sans-limite-memoire
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+---
+# Limite de CPU, mais pas de mémoire
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-limite-cpu-seule
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { cpu: 500m }
+---
+# CPU non demandé
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-sans-requete-cpu
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Image d'un registre non autorisé
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-docker-hub
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: docker.io/library/nginx:1.29
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Préfixe proche de celui du projet
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-registre-imite
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante-pirate/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Étiquette latest
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-latest
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:latest
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Étiquette absente
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-sans-etiquette
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Image désignée par son empreinte
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-empreinte
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: app
+      image: quay.io/strimzi/kafka@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }
+---
+# Sondes déclarées
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploiement-avec-sondes
+  namespace: epouvante
+spec:
+  selector:
+    matchLabels: { app: deploiement-avec-sondes }
+  template:
+    metadata:
+      labels: { app: deploiement-avec-sondes }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8081 }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8081 }
+---
+# Aucune sonde
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploiement-sans-sonde
+  namespace: epouvante
+spec:
+  selector:
+    matchLabels: { app: deploiement-sans-sonde }
+  template:
+    metadata:
+      labels: { app: deploiement-sans-sonde }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+---
+# Sonde de disponibilité seule
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploiement-readiness-seule
+  namespace: epouvante
+spec:
+  selector:
+    matchLabels: { app: deploiement-readiness-seule }
+  template:
+    metadata:
+      labels: { app: deploiement-readiness-seule }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8081 }
+---
+# Conteneur principal conforme, conteneur d'initialisation fautif (écriture, registre non autorisé)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-initialisation-fautive
+  namespace: epouvante
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile: { type: RuntimeDefault }
+  initContainers:
+    - name: preparation
+      image: docker.io/library/busybox:1.37
+      securityContext:
+        readOnlyRootFilesystem: false
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { memory: 32Mi }
+  containers:
+    - name: app
+      image: ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 256Mi }

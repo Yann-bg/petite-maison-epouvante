@@ -42,7 +42,9 @@ public class ConsommateurAnnonces {
         this.propagateur = propagateur;
     }
 
-    @KafkaListener(id = ID_ECOUTEUR, topics = EvenementAnnoncePubliee.TYPE)
+    // idIsGroup = false : l'identifiant nomme l'écouteur seulement ; le groupe reste spring.kafka.consumer.group-id
+    // (« notification »), le seul que le KafkaUser du service a le droit d'utiliser en cluster.
+    @KafkaListener(id = ID_ECOUTEUR, idIsGroup = false, topics = EvenementAnnoncePubliee.TYPE)
     public void recevoir(ConsumerRecord<String, String> message) {
         // Span enfant du contexte écrit par le relais du troc : la trace continue d'un service à l'autre.
         // Fait à la main, comme côté producteur : l'observation automatique du conteneur Kafka interroge le

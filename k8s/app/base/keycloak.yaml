@@ -1,0 +1,213 @@
+# =============================================================================
+# Keycloak en mode production (ADR 001) : image optimisée (keycloak/Dockerfile), base PostgreSQL dédiée,
+# HTTP interne derrière Traefik qui termine TLS, adresse publique fixée par KC_HOSTNAME.
+# Le realm est appliqué par le Job keycloak-config-cli ci-dessous, à chaque synchronisation Argo CD.
+# =============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: keycloak
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak
+data:
+  # Adresse publique : émetteur (iss) des jetons, liens des pages de connexion
+  KC_HOSTNAME: https://auth.epouvante.local
+  # Les services lisent les clés publiques par l'adresse interne (http://keycloak:8080)
+  KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+  # Console d'administration hors Ingress : seulement par kubectl port-forward svc/keycloak 8180:8080
+  KC_HOSTNAME_ADMIN: http://localhost:8180
+  KC_HTTP_ENABLED: "true" # TLS terminé par Traefik ; trafic interne limité par NetworkPolicy
+  KC_PROXY_HEADERS: xforwarded # schéma et adresse du client transmis par Traefik
+  KC_DB_URL: jdbc:postgresql://keycloak-db-rw:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/keycloak-db/ca.crt
+  KC_LOG_CONSOLE_OUTPUT: json
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: identites
+spec:
+  replicas: 2 # sessions partagées entre réplicas (cache Infinispan, découverte par la base : jdbc-ping)
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/component: identites
+    spec:
+      serviceAccountName: keycloak
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # utilisateur keycloak de l'image officielle
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      containers:
+        - name: keycloak
+          image: ghcr.io/yann-bg/petite-maison-epouvante/keycloak:26.8.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: gestion
+              containerPort: 9000 # sondes et métriques, jamais exposé par l'Ingress
+            - name: cluster
+              containerPort: 7800 # échanges du cache entre réplicas
+          envFrom:
+            - configMapRef:
+                name: keycloak
+          env:
+            - name: KC_DB_USERNAME
+              valueFrom:
+                secretKeyRef: { name: keycloak-db-app, key: username }
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: keycloak-db-app, key: password }
+            # Administrateur temporaire du realm master, créé au premier démarrage seulement.
+            # Secret créé hors du dépôt (k8s/minikube.sh) ; aussi utilisé par le Job d'import.
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef: { name: keycloak-admin, key: username }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: keycloak-admin, key: password }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits: { cpu: "2", memory: 1Gi }
+          startupProbe:
+            httpGet: { path: /health/started, port: gestion }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /health/live, port: gestion }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /health/ready, port: gestion }
+            periodSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: donnees, mountPath: /opt/keycloak/data } # fichiers temporaires de Keycloak
+            - { name: base-ac, mountPath: /etc/keycloak-db, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: donnees
+          emptyDir: { sizeLimit: 64Mi }
+        - name: base-ac
+          secret:
+            secretName: keycloak-db-ca
+            items: [{ key: ca.crt, path: ca.crt }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+spec:
+  selector:
+    app.kubernetes.io/name: keycloak
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: keycloak
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+---
+# Import idempotent du realm (keycloak/README.md) : le fichier versionné est réappliqué à chaque
+# synchronisation Argo CD (crochet PostSync, après le démarrage de Keycloak). Une modification faite
+# à la console est donc annulée. Comportement prouvé par keycloak/src/test/.../ImportIdempotentIT.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-import-realm
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak-import-realm
+        app.kubernetes.io/component: identites
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534 # nobody, utilisateur de l'image keycloak-config-cli
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: import
+          image: docker.io/adorsys/keycloak-config-cli:6.6.0-26.8.1
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: keycloak-config-cli # keycloak/config-cli.env
+          env:
+            - name: KEYCLOAK_URL
+              value: http://keycloak:8080
+            - name: KEYCLOAK_USER
+              valueFrom:
+                secretKeyRef: { name: keycloak-admin, key: username }
+            - name: KEYCLOAK_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: keycloak-admin, key: password }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: realm, mountPath: /config, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 32Mi }
+        - name: realm
+          configMap:
+            name: keycloak-realm # keycloak/realm/epouvante-realm.json

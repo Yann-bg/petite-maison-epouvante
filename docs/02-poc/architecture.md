@@ -100,8 +100,8 @@ sequenceDiagram
 | ADR | Décision | Statut |
 |---|---|---|
 | 001 | [Keycloak comme serveur d'identité](../decisions/001-keycloak.md) | acceptée |
-| 002 | Une base de données par service | à rédiger |
+| 002 | [Une base de données par service](../decisions/002-base-par-service.md) | acceptée |
 | 003 | [Communication par événements et transactional outbox](../decisions/003-evenements-outbox.md) | acceptée |
 | 004 | [Kafka, opéré par Strimzi](../decisions/004-kafka-strimzi.md) | acceptée |
-| 005 | GitOps avec Argo CD | à rédiger |
+| 005 | [GitOps avec Argo CD](../decisions/005-gitops-argocd.md) | acceptée |
 | 006 | [Consommation des événements : idempotence et topic de rebut](../decisions/006-consommation-evenements.md) | acceptée |

@@ -1,0 +1,24 @@
+# Les Deployments de l'application déclarent leurs sondes : sans readinessProbe, un pod qui démarre reçoit
+# du trafic trop tôt ; sans livenessProbe, un pod bloqué n'est jamais redémarré.
+# (Les pods des opérateurs ont des sondes posées par l'opérateur ; les Jobs n'en ont pas besoin.)
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: sondes-obligatoires
+  annotations:
+    policies.kyverno.io/title: Sondes obligatoires
+    policies.kyverno.io/severity: medium
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: epouvante }
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments]
+  validations:
+    - expression: >-
+        object.spec.template.spec.containers.all(c, has(c.readinessProbe) && has(c.livenessProbe))
+      message: Chaque conteneur d'un Deployment doit déclarer readinessProbe et livenessProbe.

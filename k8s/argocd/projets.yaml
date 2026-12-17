@@ -1,0 +1,50 @@
+# =============================================================================
+# Projets Argo CD : ce que chaque Application a le droit de déployer, et où.
+#   - plateforme : opérateurs et Ingress (charts Helm officiels), seuls autorisés à créer des ressources
+#     de niveau cluster comme les CRD, ClusterRoles ou webhooks d'admission ;
+#   - epouvante  : l'application et sa couche sécurité ; ressources de niveau cluster limitées à la liste
+#     ci-dessous. Une PR qui ajouterait un ClusterRoleBinding dans k8s/app serait refusée à la synchronisation.
+# =============================================================================
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: plateforme
+  namespace: argocd
+spec:
+  description: Opérateurs et Ingress du cluster
+  sourceRepos:
+    - https://github.com/Yann-bg/petite-maison-epouvante.git
+    - https://traefik.github.io/charts
+    - https://charts.jetstack.io
+    - https://strimzi.io/charts/
+    - https://cloudnative-pg.github.io/charts
+    - https://kyverno.github.io/kyverno/
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: traefik }
+    - { server: https://kubernetes.default.svc, namespace: cert-manager }
+    - { server: https://kubernetes.default.svc, namespace: strimzi }
+    - { server: https://kubernetes.default.svc, namespace: cnpg-system }
+    - { server: https://kubernetes.default.svc, namespace: kyverno }
+    # Strimzi crée les droits de son opérateur dans le namespace qu'il surveille
+    - { server: https://kubernetes.default.svc, namespace: epouvante }
+  clusterResourceWhitelist:
+    - { group: "*", kind: "*" }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: epouvante
+  namespace: argocd
+spec:
+  description: Application La Petite Maison de l'Épouvante et sa couche sécurité
+  sourceRepos:
+    - https://github.com/Yann-bg/petite-maison-epouvante.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: epouvante }
+    # Autorité de certification locale : sa clé reste dans le namespace de cert-manager
+    - { server: https://kubernetes.default.svc, namespace: cert-manager }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+    - { group: cert-manager.io, kind: ClusterIssuer }
+    - { group: policies.kyverno.io, kind: ValidatingPolicy }
+    - { group: policies.kyverno.io, kind: ImageValidatingPolicy }

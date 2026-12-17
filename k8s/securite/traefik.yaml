@@ -1,0 +1,29 @@
+# =============================================================================
+# Middlewares Traefik appliqués par les Ingress du namespace epouvante (annotation router.middlewares).
+# =============================================================================
+# En-têtes posés sur toutes les réponses. HSTS : le navigateur n'utilise plus que HTTPS pour ce domaine
+# et ses sous-domaines pendant un an. Les autres en-têtes (CSP à nonce, X-Frame-Options...) sont posés
+# par l'application elle-même : nginx pour l'interface, Spring Security pour les API, Keycloak pour ses pages.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: entetes-securite
+  namespace: epouvante
+spec:
+  headers:
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+    contentTypeNosniff: true
+---
+# Limitation de débit par adresse IP du client, sur les API et Keycloak : 50 requêtes par seconde en moyenne,
+# rafale de 100. Au-delà : 429 Too Many Requests, sans atteindre les services.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: limite-debit
+  namespace: epouvante
+spec:
+  rateLimit:
+    average: 50
+    period: 1s
+    burst: 100
