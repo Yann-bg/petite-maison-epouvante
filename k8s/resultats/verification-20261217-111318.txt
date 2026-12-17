@@ -1,9 +1,9 @@
-Vérification du déploiement — 2026-12-16 16:55:34 — contexte pme
+Vérification du déploiement — 2026-12-17 11:13:24 — contexte pme
 
 A. Pods du namespace epouvante
   PASS  A1 pods prêts — 11 pods en service 
   PASS  A2 conteneurs durcis — 19 conteneurs : non root, racine en lecture seule, aucune capacité 
-  PASS  A3 HPA alimentés en métriques — frontend=5% notification=4% troc=15% 
+  PASS  A3 HPA alimentés en métriques — frontend=7% notification=6% troc=5% 
 
 B. Contrôles d'admission (requêtes simulées : --dry-run=server)
   PASS  B1 pod conforme accepté — pod/essai-conforme created (server dry run)
@@ -22,16 +22,16 @@ C. Point d'entrée (Traefik) et TLS
   PASS  C7 /api/notifications sans jeton refusé — GET /api/notifications : 401
   PASS  C8 émetteur public de Keycloak — https://auth.epouvante.local/realms/epouvante
   PASS  C9 console d'administration non exposée — GET /admin : 404
-  PASS  C10 limitation de débit — 400 requêtes, 50 en parallèle, depuis une même adresse : 148 × 200, 252 × 429
+  PASS  C10 limitation de débit — 400 requêtes, 50 en parallèle, depuis une même adresse : 203 × 200, 197 × 429
 
 D. Parcours complet par HTTPS : connexion, centres d'intérêt, annonce, notification
   PASS  D1 realm importé par keycloak-config-cli — Job keycloak-import-realm : succeeded=1
-  PASS  D2 comptes de test créés (API d'administration) — alice-1797436555 : 201, bruno-1797436555 : 201
+  PASS  D2 comptes de test créés (API d'administration) — alice-1797502429 : 201, bruno-1797502429 : 201
   PASS  D3 connexion code + PKCE par HTTPS — jetons obtenus ; audiences : ['notification', 'troc']
   PASS  D4 centres d'intérêt enregistrés (US-05) — PUT centres-interet : 200
-  PASS  D5 annonce publiée (US-02, US-03) — {"id":"c9c34032-73a1-4014-a599-78ed2f11995d","statut":"PUBLIEE"} 201
-  PASS  D6 notification reçue (US-06) : troc → Kafka (TLS, SCRAM) → notification — délai mesuré ≤ 1 s
-  PASS  D7 retard du groupe notification mesuré (Extra Metrics) — kafka_consumergroup_lag_sum = 0.0, offsets validés = 2.0
+  PASS  D5 annonce publiée (US-02, US-03) — {"id":"7d4b2b69-f3f4-46ff-8f54-142c7a331527","statut":"PUBLIEE"} 201
+  PASS  D6 notification reçue (US-06) : troc → Kafka (TLS, SCRAM) → notification — délai mesuré ≤ 3 s
+  PASS  D7 retard du groupe notification mesuré (Extra Metrics) — kafka_consumergroup_lag_sum = 0.0, offsets validés = 1.0
 
 E. Flux réseau (connexion TCP depuis un pod, délai 3 s)
   PASS  E1 troc → sa base — troc-db-rw:5432 joignable
@@ -47,4 +47,4 @@ E. Flux réseau (connexion TCP depuis un pod, délai 3 s)
 F. Dérive de configuration du realm corrigée par le Job d'import
   PASS  F1 modification faite hors du dépôt annulée — accessTokenLifespan : 3600 après modification, 300 après l'import
 
-Résultat : 35 PASS, 0 FAIL — rapport : /c/Users/2658149/Documents/Projet/petite-maison-epouvante/k8s/resultats/verification-20261216-165528.txt
+Résultat : 35 PASS, 0 FAIL — rapport : /c/Users/2658149/Documents/Projet/petite-maison-epouvante/k8s/resultats/verification-20261217-111318.txt

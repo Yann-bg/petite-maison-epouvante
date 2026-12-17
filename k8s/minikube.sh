@@ -15,6 +15,8 @@ PROFIL=pme
 REVISION=${REVISION:-main}
 REGISTRE=ghcr.io/yann-bg/petite-maison-epouvante
 RACINE="$(cd "$(dirname "$0")/.." && pwd)"
+# Git Bash : chemin au format C:/... pour docker, helm et kubectl, programmes Windows (MSYS_NO_PATHCONV=1)
+command -v cygpath >/dev/null 2>&1 && RACINE="$(cygpath -m "$RACINE")"
 
 etape() { printf '\n== %s\n' "$*"; }
 

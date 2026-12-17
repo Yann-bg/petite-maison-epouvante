@@ -132,6 +132,8 @@ sleep 3 # le seau de la limitation se remplit à nouveau avant le parcours
 # --- D. Parcours de bout en bout --------------------------------------------------------------------------------
 journal ""
 journal "D. Parcours complet par HTTPS : connexion, centres d'intérêt, annonce, notification"
+# Le Job tourne après chaque synchronisation (crochet PostSync) : l'attendre s'il est en cours
+kubectl -n "$NS" wait --for=condition=complete job/keycloak-import-realm --timeout=300s >/dev/null 2>&1
 etat_job=$(kubectl -n "$NS" get job keycloak-import-realm -o jsonpath='{.status.succeeded}')
 verdict "D1 realm importé par keycloak-config-cli" "$([[ "$etat_job" = 1 ]] && echo 1)" "Job keycloak-import-realm : succeeded=$etat_job"
 

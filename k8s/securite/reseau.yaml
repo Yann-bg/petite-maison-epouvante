@@ -239,8 +239,13 @@ metadata:
   name: sortie-api-kubernetes-strimzi
   namespace: epouvante
 spec:
+  # Opérateur d'entités (topics, comptes), nœuds Kafka et Extra Metrics : avec Strimzi 1.4, un nœud lit au
+  # démarrage son propre Secret par l'API Kubernetes, Extra Metrics le Secret « evenements-trustbundle ».
+  # Sans cette sortie, le nœud s'arrête (« Failed to retrieve Secret ») et Extra Metrics attend sans fin.
+  # Écart révélé par le premier déploiement par Argo CD, où les politiques précèdent Kafka (vague 2).
   podSelector:
-    matchLabels: { strimzi.io/name: evenements-entity-operator }
+    matchExpressions:
+      - { key: strimzi.io/name, operator: In, values: [evenements-entity-operator, evenements-kafka, evenements-extra-metrics] }
   policyTypes: [Egress]
   egress:
     - ports:

@@ -2,7 +2,7 @@
 
 Ce dossier décrit **tout** le cluster : opérateurs, couche sécurité et application. Argo CD le lit dans le dépôt et l'applique ([ADR 005](../docs/decisions/005-gitops-argocd.md)). La CI n'a aucun accès au cluster.
 
-Chaque affirmation de cette page est rejouée par [`verifier.sh`](verifier.sh). Le numéro entre crochets, par exemple **[C2]**, renvoie au contrôle correspondant. Dernier rapport : [35 PASS, 0 FAIL](resultats/verification-20261216-165528.txt), le 16/12/2026.
+Chaque affirmation de cette page est rejouée par [`verifier.sh`](verifier.sh). Le numéro entre crochets, par exemple **[C2]**, renvoie au contrôle correspondant. Dernier rapport : [35 PASS, 0 FAIL](resultats/verification-20261217-111318.txt), le 17/12/2026, sur un cluster déployé par Argo CD.
 
 ## Structure
 
@@ -147,8 +147,8 @@ Non encore vérifié dans un navigateur : ce sera fait avec le test de bout en b
 
 | Limite | Suite |
 |---|---|
-| Synchronisation par Argo CD pas encore mesurée : le cluster vérifié a été installé avec `helm` et `kubectl apply` à partir des mêmes fichiers, la branche n'étant pas encore poussée | `REVISION=feat/k8s bash k8s/minikube.sh`, puis consigner l'état des Applications (*Synced*, *Healthy*) et relancer `verifier.sh` |
-| Restriction des projets Argo CD (ressources de niveau cluster) non testée | Proposer une ressource interdite et constater le refus de synchronisation |
+| Durée d'un déploiement complet par Argo CD, sans aucune intervention, pas encore mesurée (les mesures du 17/12 ont demandé des corrections en cours de route, voir [ADR 005](../docs/decisions/005-gitops-argocd.md#conséquences)) | `REVISION=feat/synchro-argocd bash k8s/minikube.sh` sur un cluster vierge, puis `verifier.sh` |
+| Sur Minikube, Argo CD juge sain un `LoadBalancer` ou un Ingress sans adresse externe ([valeurs d'Argo CD](argocd/valeurs/argocd.yaml)) : sans `minikube tunnel`, l'adresse n'arrive jamais et les vagues suivantes resteraient bloquées | Règle propre à Minikube, à retirer sur un cluster doté d'un vrai répartiteur de charge |
 | Un seul nœud : PodDisruptionBudget, répartition entre nœuds et réplication Kafka à 3 ne sont pas éprouvés | Variante `base` sur un cluster de plusieurs nœuds |
 | Images construites en local, non signées : `images-signees` reste en audit | Tâche 2 : publication GHCR et signature Cosign par la CI, puis politique en mode `Deny` |
 | Secrets Kubernetes non chiffrés dans etcd | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : chiffrement au repos |
