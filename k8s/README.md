@@ -136,12 +136,24 @@ Toutes les NetworkPolicies sont en **refus par défaut**, entrée et sortie, pui
 
 ## Accès depuis le poste
 
-Non encore vérifié dans un navigateur : ce sera fait avec le test de bout en bout de la tâche 5. `verifier.sh` passe par des redirections de port et `curl --resolve`.
+Procédure suivie le 17/12/2026 sous Windows 11. Le tunnel donne l'adresse `127.0.0.1` à Traefik. Le `curl` de Windows, qui s'appuie sur le magasin de certificats du système, obtient 200 sur https://epouvante.local et sur https://auth.epouvante.local avec un certificat jugé valide. L'interface d'Argo CD s'ouvre dans le navigateur.
 
-1. Lancer `minikube -p pme tunnel` dans un terminal dédié : le service Traefik (`LoadBalancer`) reçoit une adresse.
-2. Dans le fichier `hosts`, associer cette adresse à `epouvante.local` et `auth.epouvante.local`.
-3. Importer l'autorité locale comme autorité de confiance du navigateur :
+1. **Tunnel** : `minikube -p pme tunnel`, dans un terminal PowerShell **administrateur** laissé ouvert. Le service Traefik (`LoadBalancer`) reçoit l'adresse `127.0.0.1`.
+2. **Noms** : ajouter `127.0.0.1 epouvante.local` et `127.0.0.1 auth.epouvante.local` au fichier `C:\Windows\System32\drivers\etc\hosts`, édité en administrateur.
+3. **Autorité locale** : l'exporter (Git Bash), puis l'installer dans « Autorités de certification racines de confiance » de l'utilisateur. Fermer ensuite toutes les fenêtres du navigateur.
    `kubectl -n cert-manager get secret epouvante-ac -o jsonpath='{.data.ca\.crt}' | base64 -d > epouvante-ac.crt`
+   Firefox ignore ce magasin par défaut : passer `security.enterprise_roots.enabled` à `true`.
+4. **Comptes** : `bash k8s/comptes-demo.sh` crée `alice` et `bruno` (`MEMBRE`) et `modo` (`MODERATEUR`). Leur mot de passe commun est tiré au hasard, rangé dans le Secret `comptes-demo` et jamais versionné. Une connexion *code* + PKCE avec `alice` puis `modo` donne des jetons pour les audiences `troc` et `notification`, avec les rôles `MEMBRE`, puis `MEMBRE` et `MODERATEUR`. `GET /api/notifications` répond 200.
+   Lire le mot de passe : `kubectl -n epouvante get secret comptes-demo -o jsonpath='{.data.password}' | base64 -d` (Git Bash). En PowerShell, `base64` n'existe pas : passer par `[Convert]::FromBase64String`, comme indiqué dans l'en-tête du script.
+5. **Argo CD** : `kubectl -n argocd port-forward svc/argocd-server 8443:443`, puis https://localhost:8443, compte `admin`. Mot de passe : Secret `argocd-initial-admin-secret`. Le navigateur signale une connexion non sécurisée : Argo CD présente son propre certificat autosigné (voir les limites).
+
+| Adresse | Contenu |
+|---|---|
+| https://epouvante.local | Interface, avec `/api/troc` et `/api/notifications` derrière |
+| https://auth.epouvante.local | Pages de connexion de Keycloak. La console d'administration est fermée **[C9]** |
+| https://localhost:8443 | Argo CD, par redirection de port |
+
+Parcours fait à la main dans le navigateur le 17/12/2026 : alice choisit la catégorie Figurines, bruno publie une annonce de cette catégorie, et la notification arrive chez alice (troc, Kafka, notification). Ce premier passage a révélé un défaut que ni les tests unitaires ni `verifier.sh` ne voyaient : la liste des notifications était appelée sans jeton, d'où un 401. Il est corrigé et couvert par un test ([frontend/](../frontend/README.md#tests)). Le test de bout en bout de la tâche 5 automatisera ce parcours dans un vrai navigateur.
 
 ## Limites et suites
 

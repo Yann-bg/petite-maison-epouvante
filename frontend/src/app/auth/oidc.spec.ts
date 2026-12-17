@@ -1,11 +1,11 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ConfigurationService, authInterceptor, provideAuth } from 'angular-auth-oidc-client';
+import { ConfigurationService, provideAuth } from 'angular-auth-oidc-client';
 import { firstValueFrom } from 'rxjs';
 
 import { Configuration } from '../configuration/configuration';
-import { CONFIG_OIDC, STOCKAGE_OIDC, configurationOidc } from './oidc';
+import { CONFIG_OIDC, STOCKAGE_OIDC, configurationOidc, intercepteurJeton } from './oidc';
 import { StockageJetons } from './stockage-jetons';
 
 const CONFIGURATION: Configuration = {
@@ -54,7 +54,7 @@ describe('intercepteur de jeton', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([authInterceptor()])),
+        provideHttpClient(withInterceptors([intercepteurJeton()])),
         provideHttpClientTesting(),
         provideAuth({
           config: {
@@ -84,9 +84,17 @@ describe('intercepteur de jeton', () => {
     },
   );
 
+  it('ajoute le jeton d’accès à la liste des notifications, adresse sans barre finale (/api/notifications?page=0)', () => {
+    http.get('/api/notifications', { params: { page: 0, taille: 20 } }).subscribe();
+    const requete = serveur.expectOne((r) => r.url === '/api/notifications').request;
+    expect(requete.headers.get('Authorization')).toBe('Bearer jeton-acces');
+  });
+
   it.each([
     '/config.json',
     '/api/trocs-pirates',
+    '/api/notifications-pirates',
+    '/api/notificationsX/centres-interet',
     'https://pirate.example/api/troc/annonces',
     '//pirate.example/api/troc/annonces',
     'https://auth.epouvante.local/realms/epouvante/account',

@@ -35,7 +35,7 @@ Contraintes :
 
 Mesures associées :
 
-- jeton joint aux seuls chemins relatifs `/api/troc/` et `/api/notifications/` ; un test prouve qu'il ne part ni vers une autre origine ni vers Keycloak ;
+- jeton joint aux seuls chemins relatifs `/api/troc` et `/api/notifications`, suivis d'une barre ou de rien ; des tests prouvent qu'il part bien vers `/api/notifications?page=0`, et qu'il ne part ni vers une autre origine, ni vers un chemin voisin (`/api/notifications-pirates`), ni vers Keycloak ;
 - CSP stricte servie par nginx : scripts et styles limités à l'origine, avec un nonce par réponse ; `connect-src` limité au realm ;
 - rotation des jetons de rafraîchissement à usage unique (realm) et révocation à la déconnexion ;
 - adresse de retour validée contre les redirections ouvertes avant la restauration de la page d'origine.

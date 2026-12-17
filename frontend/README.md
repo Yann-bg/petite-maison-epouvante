@@ -52,14 +52,14 @@ sequenceDiagram
     N->>K: échange du code + vérificateur PKCE
     K->>N: jeton d'accès, jeton d'identité, jeton de rafraîchissement (gardés en mémoire)
     N->>N: vérifie signature, iss, aud, nonce ; restaure la page visée
-    N->>A: Authorization: Bearer (chemins /api/troc/ et /api/notifications/ seulement)
+    N->>A: Authorization: Bearer (chemins /api/troc et /api/notifications seulement)
 ```
 
 | Point | Mise en œuvre | Preuve |
 |---|---|---|
 | Jetons hors du stockage du navigateur | `StockageJetons` garde en mémoire `authnResult`, `authzData`, `reusable_refresh_token`, `userData` ; seul l'état du flux (state, nonce, vérificateur PKCE) passe par `sessionStorage` | `stockage-jetons.spec.ts` |
 | Rôles lus dans le jeton d'identité | `autoUserInfo: false` : `userinfo` ne porte pas les rôles ; `realm_access.roles` est lu dans le jeton d'identité, ignoré s'il est mal formé ou après expiration de la session | `session.spec.ts` ; côté realm, `leJetonDIdentitePorteLesRoles` et `leJetonDIdentiteDuModerateur` |
-| Jeton envoyé à nos API seulement | `secureRoutes: ['/api/troc/', '/api/notifications/']` ; la bibliothèque compare par préfixe : une adresse absolue ne correspond jamais | `oidc.spec.ts` : vrai intercepteur, jeton absent vers `https://pirate.example/…`, `//pirate.example/…`, `/api/trocs-pirates`, Keycloak |
+| Jeton envoyé à nos API seulement | `intercepteurJeton` : chemin `/api/troc` ou `/api/notifications`, suivi d'une barre ou de rien, puis intercepteur de la bibliothèque (`secureRoutes` sans barre finale, car la liste des notifications est appelée sur `/api/notifications` même) | `oidc.spec.ts` : vrai intercepteur, jeton présent sur `/api/notifications?page=0`, absent vers `https://pirate.example/…`, `//pirate.example/…`, `/api/trocs-pirates`, `/api/notifications-pirates`, Keycloak |
 | Retour sur la page d'origine | Keycloak n'accepte qu'une adresse de retour exacte (la racine). La page visée est gardée en `sessionStorage`, puis restaurée seulement après une connexion réussie | `session.spec.ts` |
 | Pas de redirection ouverte | Chemin de retour refusé s'il ne commence pas par `/` ou commence par `//` ou `/\`, ou s'il contient un caractère de contrôle (le navigateur supprime tabulations et sauts de ligne : `/\t/hote` deviendrait `//hote`) | `cheminDeRetour`, 12 cas |
 | Rafraîchissement | Jeton de rafraîchissement 30 s avant l'expiration du jeton d'accès, sans iframe ; le realm le rend à usage unique | `oidc.spec.ts`, `rotationDuJetonDeRafraichissement` (realm) |
@@ -135,15 +135,16 @@ npx ng test --watch=false --coverage   # Vitest + jsdom
 npx ng build                           # build de production
 ```
 
-154 tests dans 19 fichiers, environ 6 s hors compilation. Couverture : 98,2 % des lignes, 96,7 % des branches (point d'entrée `main.ts` et aides de test exclus). Le rapport `coverage/frontend/lcov.info` est transmis à Sonar.
+157 tests dans 19 fichiers, environ 6 s hors compilation. Couverture : 98,2 % des lignes, 96,7 % des branches (point d'entrée `main.ts` et aides de test exclus). Le rapport `coverage/frontend/lcov.info` est transmis à Sonar.
 
 Les pages sont testées avec le **vrai routeur** (`RouterTestingHarness`, liaison des paramètres d'adresse) et un faux serveur HTTP (`HttpTestingController`) : chaque test vérifie la requête émise, puis le rendu pour une réponse, une erreur ou une liste vide.
 
-**Contrôle par mutation.** Treize défauts ont été introduits un par un dans le code ; chacun a fait échouer au moins un test (et non la compilation) :
+**Contrôle par mutation.** Quatorze défauts ont été introduits un par un dans le code ; chacun a fait échouer au moins un test (et non la compilation) :
 
 | Mutation | Détectée par |
 |---|---|
-| `secureRoutes` sans barre finale (`/api/troc`) | jeton envoyé à `/api/trocs-pirates` |
+| Filtre `intercepteurJeton` neutralisé | jeton envoyé à `/api/trocs-pirates` et `/api/notifications-pirates` |
+| `secureRoutes` avec barre finale (`/api/notifications/`) | jeton absent sur `/api/notifications?page=0` : défaut constaté le 17/12 dans le navigateur (401 sur « Mes notifications »), non vu par les tests unitaires d'alors |
 | Rôles lus sans vérifier que la session est active | session expirée |
 | Chemin de retour `//hote` accepté | `cheminDeRetour` |
 | Retour sur la page d'origine malgré une connexion échouée | `session.spec.ts` |
