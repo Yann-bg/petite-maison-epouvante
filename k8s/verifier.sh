@@ -28,7 +28,7 @@ for c in python3 python; do "$c" -c 'import sys' >/dev/null 2>&1 && PY=$c && bre
 
 journal() { echo "$*" | tee -a "$RAPPORT"; }
 verdict() { # verdict <nom> <1 si conforme> <détail>
-  if [ "$2" = "1" ]; then SUCCES=$((SUCCES + 1)); journal "  PASS  $1 — $3"
+  if [[ "$2" = "1" ]]; then SUCCES=$((SUCCES + 1)); journal "  PASS  $1 — $3"
   else ECHECS=$((ECHECS + 1)); journal "  FAIL  $1 — $3"; fi
 }
 oui() { "$@" >/dev/null 2>&1 && echo 1 || echo 0; }
@@ -61,10 +61,10 @@ journal "A. Pods du namespace $NS"
 kubectl -n "$NS" get pods -o json > "$TRAVAIL/pods.json"
 nonprets=$(json "' '.join(p['metadata']['name'] for p in d['items'] if p['status']['phase']!='Succeeded' and not all(c.get('ready') for c in p['status'].get('containerStatuses',[])))" < "$TRAVAIL/pods.json")
 total=$(json "len([p for p in d['items'] if p['status']['phase']!='Succeeded'])" < "$TRAVAIL/pods.json")
-verdict "A1 pods prêts" "$([ -z "$nonprets" ] && echo 1)" "$total pods en service ${nonprets:+, non prêts : $nonprets}"
+verdict "A1 pods prêts" "$([[ -z "$nonprets" ]] && echo 1)" "$total pods en service ${nonprets:+, non prêts : $nonprets}"
 fautifs=$(json "' '.join(p['metadata']['name']+'/'+c['name'] for p in d['items'] for c in p['spec']['containers']+p['spec'].get('initContainers',[]) if not (c.get('securityContext',{}).get('readOnlyRootFilesystem') and (c.get('securityContext',{}).get('runAsNonRoot') or p['spec'].get('securityContext',{}).get('runAsNonRoot')) and 'ALL' in c.get('securityContext',{}).get('capabilities',{}).get('drop',[])))" < "$TRAVAIL/pods.json")
 conteneurs=$(json "sum(len(p['spec']['containers'])+len(p['spec'].get('initContainers',[])) for p in d['items'])" < "$TRAVAIL/pods.json")
-verdict "A2 conteneurs durcis" "$([ -z "$fautifs" ] && echo 1)" "$conteneurs conteneurs : non root, racine en lecture seule, aucune capacité ${fautifs:+; écarts : $fautifs}"
+verdict "A2 conteneurs durcis" "$([[ -z "$fautifs" ]] && echo 1)" "$conteneurs conteneurs : non root, racine en lecture seule, aucune capacité ${fautifs:+; écarts : $fautifs}"
 hpa=$(kubectl -n "$NS" get hpa -o jsonpath='{range .items[*]}{.metadata.name}={.status.currentMetrics[0].resource.current.averageUtilization}% {end}')
 verdict "A3 HPA alimentés en métriques" "$(grep -qE '^(\S+=[0-9]+% ){3}$' <<<"$hpa" && echo 1)" "$hpa"
 
@@ -100,8 +100,9 @@ verdict "B5 Deployment sans sonde refusé" "$(grep -q 'sondes-obligatoires' <<<"
 # --- C. Ingress ------------------------------------------------------------------------------------------------
 journal ""
 journal "C. Point d'entrée (Traefik) et TLS"
-code=$(curl -s -o /dev/null -D - --connect-to ::127.0.0.1:18080 http://epouvante.local/ | grep -iE '^(HTTP|location)' | tr -d '\r' | tr '\n' ' ')
-verdict "C1 HTTP redirigé vers HTTPS" "$(grep -qiE '30[18] .*location: https://epouvante.local/' <<<"$code" && echo 1)" "$code"
+# HTTP en clair volontaire : on vérifie qu'il est redirigé vers HTTPS (C1)
+code=$(curl -s -o /dev/null -D - --connect-to ::127.0.0.1:18080 http://epouvante.local/ | grep -iE '^(HTTP|location)' | tr -d '\r' | tr '\n' ' ') # NOSONAR S5332
+verdict "C1 HTTP redirigé vers HTTPS" "$(grep -qiE '30[18] .*location: https://epouvante.local/' <<<"$code" && echo 1)" "$code" # NOSONAR S5332 : contrôle de la redirection HTTP vers HTTPS
 verdict "C2 TLS 1.2 refusé" "$(non https --tls-max 1.2 -o /dev/null https://epouvante.local/)" "connexion TLS 1.2 impossible"
 emetteur=$(openssl s_client -connect 127.0.0.1:18443 -servername epouvante.local -tls1_3 </dev/null 2>/dev/null \
   | openssl x509 -noout -issuer -ext subjectAltName 2>/dev/null | tr -d '\r' | tr '\n' ' ')
@@ -111,13 +112,13 @@ hsts=$(grep -i '^strict-transport-security' "$TRAVAIL/entetes.txt" | tr -d '\r')
 verdict "C4 HSTS" "$(grep -qi 'max-age=31536000; includeSubDomains' <<<"$hsts" && echo 1)" "$hsts"
 verdict "C5 CSP à nonce de l'interface" "$(grep -qi "^content-security-policy:.*script-src 'self' 'nonce-" "$TRAVAIL/entetes.txt" && echo 1)" "en-tête Content-Security-Policy présent"
 code=$(https -o "$TRAVAIL/annonces.json" -w '%{http_code}' https://epouvante.local/api/troc/annonces)
-verdict "C6 /api/troc public (US-01)" "$([ "$code" = 200 ] && echo 1)" "GET /api/troc/annonces : $code"
+verdict "C6 /api/troc public (US-01)" "$([[ "$code" = 200 ]] && echo 1)" "GET /api/troc/annonces : $code"
 code=$(https -o /dev/null -w '%{http_code}' https://epouvante.local/api/notifications)
-verdict "C7 /api/notifications sans jeton refusé" "$([ "$code" = 401 ] && echo 1)" "GET /api/notifications : $code"
+verdict "C7 /api/notifications sans jeton refusé" "$([[ "$code" = 401 ]] && echo 1)" "GET /api/notifications : $code"
 iss=$(https https://auth.epouvante.local/realms/epouvante/.well-known/openid-configuration | json "d['issuer']")
-verdict "C8 émetteur public de Keycloak" "$([ "$iss" = https://auth.epouvante.local/realms/epouvante ] && echo 1)" "$iss"
+verdict "C8 émetteur public de Keycloak" "$([[ "$iss" = https://auth.epouvante.local/realms/epouvante ]] && echo 1)" "$iss"
 code=$(https -o /dev/null -w '%{http_code}' https://auth.epouvante.local/admin/master/console/)
-verdict "C9 console d'administration non exposée" "$([ "$code" = 404 ] && echo 1)" "GET /admin : $code"
+verdict "C9 console d'administration non exposée" "$([[ "$code" = 404 ]] && echo 1)" "GET /admin : $code"
 # Rafale lancée depuis un pod (namespace default) : par kubectl port-forward, le débit plafonne sous la limite.
 # Traefik compte par adresse source : toutes ces requêtes viennent du même pod.
 ip_traefik=$(kubectl -n traefik get svc traefik -o jsonpath='{.spec.clusterIP}')
@@ -125,14 +126,14 @@ kubectl -n default run "rafale-$(date +%s)" --rm -i --restart=Never --quiet --im
   sh -c "seq 400 | xargs -P 50 -I{} curl -sk -o /dev/null -w '%{http_code}\\n' --resolve epouvante.local:443:$ip_traefik https://epouvante.local/api/troc/annonces" \
   > "$TRAVAIL/rafale.txt" 2>&1
 refus=$(grep -c '^429' "$TRAVAIL/rafale.txt"); acceptes=$(grep -c '^200' "$TRAVAIL/rafale.txt")
-verdict "C10 limitation de débit" "$([ "$refus" -gt 0 ] && [ "$acceptes" -ge 100 ] && echo 1)" "400 requêtes, 50 en parallèle, depuis une même adresse : $acceptes × 200, $refus × 429"
+verdict "C10 limitation de débit" "$([[ "$refus" -gt 0 ]] && [[ "$acceptes" -ge 100 ]] && echo 1)" "400 requêtes, 50 en parallèle, depuis une même adresse : $acceptes × 200, $refus × 429"
 sleep 3 # le seau de la limitation se remplit à nouveau avant le parcours
 
 # --- D. Parcours de bout en bout --------------------------------------------------------------------------------
 journal ""
 journal "D. Parcours complet par HTTPS : connexion, centres d'intérêt, annonce, notification"
 etat_job=$(kubectl -n "$NS" get job keycloak-import-realm -o jsonpath='{.status.succeeded}')
-verdict "D1 realm importé par keycloak-config-cli" "$([ "$etat_job" = 1 ] && echo 1)" "Job keycloak-import-realm : succeeded=$etat_job"
+verdict "D1 realm importé par keycloak-config-cli" "$([[ "$etat_job" = 1 ]] && echo 1)" "Job keycloak-import-realm : succeeded=$etat_job"
 
 ADMIN=$(kubectl -n "$NS" get secret keycloak-admin -o jsonpath='{.data.username}' | base64 -d)
 kubectl -n "$NS" get secret keycloak-admin -o jsonpath='{.data.password}' | base64 -d > "$TRAVAIL/admin-mdp"
@@ -154,7 +155,7 @@ creer_compte() { # creer_compte <identifiant>
     -H "Authorization: Bearer $(jeton_admin)" -H 'Content-Type: application/json' -d @"$TRAVAIL/compte.json"
 }
 c1=$(creer_compte "alice-$suffixe"); c2=$(creer_compte "bruno-$suffixe")
-verdict "D2 comptes de test créés (API d'administration)" "$([ "$c1$c2" = 201201 ] && echo 1)" "alice-$suffixe : $c1, bruno-$suffixe : $c2"
+verdict "D2 comptes de test créés (API d'administration)" "$([[ "$c1$c2" = 201201 ]] && echo 1)" "alice-$suffixe : $c1, bruno-$suffixe : $c2"
 
 # Connexion comme un navigateur : autorisation (PKCE S256), formulaire de Keycloak, code, échange du code
 connexion() { # connexion <identifiant> → jeton d'accès
@@ -172,10 +173,10 @@ connexion() { # connexion <identifiant> → jeton d'accès
 }
 JA=$(connexion "alice-$suffixe"); JB=$(connexion "bruno-$suffixe")
 aud=$(cut -d. -f2 <<<"$JA" | tr '_-' '/+' | "$PY" -c "import base64,json,sys; s=sys.stdin.read().strip(); print(json.loads(base64.b64decode(s+'='*(-len(s)%4)))['aud'])" 2>/dev/null)
-verdict "D3 connexion code + PKCE par HTTPS" "$([ -n "$JA" ] && [ -n "$JB" ] && echo 1)" "jetons obtenus ; audiences : $aud"
+verdict "D3 connexion code + PKCE par HTTPS" "$([[ -n "$JA" ]] && [[ -n "$JB" ]] && echo 1)" "jetons obtenus ; audiences : $aud"
 code=$(https -o /dev/null -w '%{http_code}' -X PUT https://epouvante.local/api/notifications/centres-interet \
   -H "Authorization: Bearer $JA" -H 'Content-Type: application/json' -d '{"categories":["FIGURINES"]}')
-verdict "D4 centres d'intérêt enregistrés (US-05)" "$([ "$code" = 200 ] && echo 1)" "PUT centres-interet : $code"
+verdict "D4 centres d'intérêt enregistrés (US-05)" "$([[ "$code" = 200 ]] && echo 1)" "PUT centres-interet : $code"
 titre="Figurine Orc du festival $suffixe"
 # Corps écrit dans un fichier : passé en argument, le texte accentué serait réencodé par Windows
 printf '{"titre":"%s","description":"Figurine de 30 cm, boîte d%sorigine, jamais déballée.","type":"DON","categorie":"FIGURINES","etat":"NEUF"}' \
@@ -184,7 +185,7 @@ reponse=$(https -w ' %{http_code}' -X POST https://epouvante.local/api/troc/anno
   -H 'Content-Type: application/json' --data-binary @"$TRAVAIL/annonce.json")
 verdict "D5 annonce publiée (US-02, US-03)" "$(grep -q '"statut":"PUBLIEE".* 201$' <<<"$reponse" && echo 1)" "$reponse"
 debut=$(date +%s); recue=0
-while [ $(( $(date +%s) - debut )) -lt 30 ]; do
+while [[ $(( $(date +%s) - debut )) -lt 30 ]]; do
   if https https://epouvante.local/api/notifications -H "Authorization: Bearer $JA" | grep -q "$titre"; then recue=1; break; fi
   sleep 1
 done
@@ -201,7 +202,7 @@ verdict "D7 retard du groupe notification mesuré (Extra Metrics)" "$(awk -v r="
 # Comptes de test supprimés : le realm ne garde que les comptes réels
 for compte in "alice-$suffixe" "bruno-$suffixe"; do
   id=$(admin GET "/users?exact=true&username=$compte" | json "d[0]['id'] if d else ''")
-  [ -n "$id" ] && admin DELETE "/users/$id" >/dev/null
+  [[ -n "$id" ]] && admin DELETE "/users/$id" >/dev/null
 done
 
 # --- E. NetworkPolicies -------------------------------------------------------------------------------------------
@@ -237,8 +238,8 @@ j.pop('status',None); print(json.dumps(j))" > "$TRAVAIL/job.json"
 kubectl replace --force -f "$TRAVAIL/job.json" >/dev/null 2>&1
 kubectl -n "$NS" wait --for=condition=complete job/keycloak-import-realm --timeout=300s >/dev/null 2>&1
 apres=$(admin GET "" | json "d['accessTokenLifespan']")
-verdict "F1 modification faite hors du dépôt annulée" "$([ "$avant" = 3600 ] && [ "$apres" = 300 ] && echo 1)" "accessTokenLifespan : $avant après modification, $apres après l'import"
+verdict "F1 modification faite hors du dépôt annulée" "$([[ "$avant" = 3600 ]] && [[ "$apres" = 300 ]] && echo 1)" "accessTokenLifespan : $avant après modification, $apres après l'import"
 
 journal ""
 journal "Résultat : $SUCCES PASS, $ECHECS FAIL — rapport : $RAPPORT"
-[ "$ECHECS" -eq 0 ]
+[[ "$ECHECS" -eq 0 ]]
