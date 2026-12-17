@@ -87,7 +87,7 @@ L'étape ① est en place. Les étapes ② et ③ sont décrites dans [docs/01-p
 | 2 | Exigences, backlog, architecture technique | ⏳ |
 | 3 | Expérimentations : broker (Kafka contre RabbitMQ), TLS/cert-manager, OpenTelemetry | ⏳ |
 | 4 | Services troc et notification, frontend, Keycloak | ⏳ |
-| 5a | Déploiement Minikube : manifestes, sécurité, Argo CD ([k8s/](k8s/README.md), 35 contrôles sur le cluster) | ⏳ déployé par Argo CD (35/35, 17/12) ; reste la durée d'un déploiement complet sans intervention |
+| 5a | Déploiement Minikube : manifestes, sécurité, Argo CD ([k8s/](k8s/README.md), 35 contrôles sur le cluster) | ✅ cluster vierge déployé par Argo CD sans intervention, en une douzaine de minutes ; 35/35 (17/12) |
 | 5b | Images en CI : tag = 7 premiers caractères du commit, scan, SBOM, signature, GHCR ; mise en production en 2 PR vers `main` ([cicd.md](docs/01-processus/cicd.md#mise-en-production-en-deux-pull-requests)) | ⏳ |
 | 6 | Observabilité, tests de charge k6, DAST OWASP ZAP | ⏳ |
 | 7 | Analyse de sécurité et plan de remédiation | ⏳ |
