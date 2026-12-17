@@ -184,7 +184,7 @@ spec:
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
-                name: keycloak-config-cli # keycloak/config-cli.env
+                name: keycloak-config-cli # keycloak/config-cli.properties
           env:
             - name: KEYCLOAK_URL
               value: http://keycloak:8080

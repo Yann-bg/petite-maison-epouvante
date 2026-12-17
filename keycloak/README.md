@@ -15,7 +15,7 @@ Serveur d'identité de la plateforme ([ADR 001](../docs/decisions/001-keycloak.m
 | [`realm/epouvante-realm.json`](realm/epouvante-realm.json) | **Source unique** de la configuration du realm, importée au premier démarrage |
 | [`comptes-dev.sh`](comptes-dev.sh) | Comptes de démonstration `alice`, `bruno` (MEMBRE) et `modo` (MODERATEUR), poste local seulement |
 | [`Dockerfile`](Dockerfile) | Image du cluster : Keycloak préconstruit pour PostgreSQL (`kc.sh build`), démarré avec `start --optimized` sur une racine en lecture seule |
-| [`config-cli.env`](config-cli.env) | Réglages de keycloak-config-cli, qui réapplique le realm en cluster ; lus à la fois par le Job Kubernetes et par `ImportIdempotentIT` |
+| [`config-cli.properties`](config-cli.properties) | Réglages de keycloak-config-cli, qui réapplique le realm en cluster ; lus à la fois par le Job Kubernetes et par `ImportIdempotentIT` |
 | `src/test/` | Tests du realm : un Keycloak réel importe le fichier, puis on vérifie son comportement (« CI keycloak ») |
 
 ## Le realm en un coup d'œil
@@ -159,7 +159,7 @@ La dernière mutation n'était d'abord pas détectée. Le compte modérateur de 
 
 Au premier démarrage, l'import intégré à Keycloak crée le realm, puis l'ignore s'il existe déjà. Une modification du fichier, ou une modification faite à la main dans la console, resterait donc en place sans que personne le sache. En cluster, le fichier est réappliqué après **chaque** synchronisation d'Argo CD par [keycloak-config-cli](https://github.com/adorsys/keycloak-config-cli) 6.6.0. C'est un Job lancé en crochet `PostSync`, dans [k8s/app/base/keycloak.yaml](../k8s/app/base/keycloak.yaml).
 
-`ImportIdempotentIT` lance l'image de keycloak-config-cli contre un Keycloak réel, avec les réglages de [`config-cli.env`](config-cli.env) :
+`ImportIdempotentIT` lance l'image de keycloak-config-cli contre un Keycloak réel, avec les réglages de [`config-cli.properties`](config-cli.properties) :
 
 | Test | Vérifie |
 |---|---|

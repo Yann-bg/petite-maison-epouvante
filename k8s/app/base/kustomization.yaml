@@ -27,4 +27,4 @@ configMapGenerator:
       - ../../../keycloak/realm/epouvante-realm.json
   - name: keycloak-config-cli
     envs:
-      - ../../../keycloak/config-cli.env
+      - ../../../keycloak/config-cli.properties

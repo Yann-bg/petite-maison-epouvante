@@ -36,7 +36,7 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Contrairement à {@code --import-realm}, qui ignore un realm existant, le fichier reste ainsi la seule source :
  * une modification faite à la console est annulée à la synchronisation suivante. Le test lance la même image et
- * les mêmes réglages que le Job ({@code config-cli.env}), contre un Keycloak qui n'a rien importé au démarrage.
+ * les mêmes réglages que le Job ({@code config-cli.properties}), contre un Keycloak qui n'a rien importé au démarrage.
  */
 @DisplayName("Import idempotent du realm (keycloak-config-cli)")
 class ImportIdempotentIT {
@@ -44,7 +44,7 @@ class ImportIdempotentIT {
     private static final String ADMIN = "admin-import";
     private static final String MOT_DE_PASSE_ADMIN = ServeurKeycloak.motDePasseAleatoire();
     private static final Path FICHIER_REALM = Path.of("realm", "epouvante-realm.json");
-    private static final Path REGLAGES = Path.of("config-cli.env");
+    private static final Path REGLAGES = Path.of("config-cli.properties");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -144,7 +144,7 @@ class ImportIdempotentIT {
         }
     }
 
-    /** @return les variables de {@code config-cli.env}, lues comme Kustomize les lit pour la ConfigMap du Job */
+    /** @return les variables de {@code config-cli.properties}, lues comme Kustomize les lit pour la ConfigMap du Job */
     private static Map<String, String> reglages() {
         try {
             Map<String, String> variables = new LinkedHashMap<>();
