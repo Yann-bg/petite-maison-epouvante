@@ -23,6 +23,9 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     KafkaContainer kafka() {
-        return new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"));
+        // Testcontainers copie le script de démarrage de Kafka après la création du conteneur : s'il est
+        // lancé trop tôt, le conteneur s'arrête avec le code 126 (constaté une fois en CI, le 17/12/2026).
+        // Le conteneur est alors recréé, jusqu'à trois tentatives.
+        return new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0")).withStartupAttempts(3);
     }
 }

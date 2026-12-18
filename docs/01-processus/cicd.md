@@ -46,6 +46,7 @@ Points de conception :
 Actions manuelles :
 
 - passer chaque paquet GHCR en **public** après sa première publication (GHCR crée les paquets privés, même pour un dépôt public) ;
+- si un paquet existait avant le premier passage de `images.yml` (créé à la main ou par un autre dépôt), lui donner l'accès en écriture pour ce dépôt : *Package settings*, *Manage Actions access*, rôle *Write*. Sinon GHCR répond `denied` à la publication, après l'envoi des couches (constaté pour `troc` le 17/12/2026) ;
 - ramener `main` dans `dev` après chaque PR de déploiement, sinon les PR `dev` → `main` suivantes divergent ;
 - ouvrir la PR 2 **après** la fusion de la PR 1 : avant, sa comparaison avec `main` contiendrait aussi tout le code.
 
