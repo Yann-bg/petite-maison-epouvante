@@ -90,7 +90,7 @@ Le job « Détection des composants » écrit sa décision et sa raison dans le 
 | Sécurité statique | Failles dans le code, dépendances, secrets, IaC | CodeQL, Trivy, Gitleaks | Étape 1 | I2 |
 | Politiques d'admission | Chaque règle Kyverno refuse une ressource fautive et accepte une ressource conforme (19 cas, 11 mutations toutes détectées) ; les manifestes de l'application respectent les règles | Kyverno CLI | Étape 1 | I2 |
 | Sécurité dynamique | Failles à l'exécution (en-têtes, injections) | OWASP ZAP baseline | Étape 3 | I2 |
-| Bout en bout / smoke | Parcours complet sur l'environnement déployé : TLS, admission, connexion OIDC, annonce, notification, NetworkPolicies (35 contrôles) | [k8s/verifier.sh](../../k8s/verifier.sh) (curl, openssl, kubectl) | Après déploiement | I4 |
+| Bout en bout / smoke | Parcours complet sur l'environnement déployé : TLS, admission, connexion OIDC, annonce, notification, NetworkPolicies (36 contrôles) | [k8s/verifier.sh](../../k8s/verifier.sh) (curl, openssl, kubectl) | Après déploiement | I4 |
 | Charge | SLO sous charge | k6 (thresholds) | Avant mise en production, et en démonstration | I3 |
 
 ## Outils et indicateurs

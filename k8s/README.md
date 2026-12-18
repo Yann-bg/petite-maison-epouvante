@@ -2,7 +2,7 @@
 
 Ce dossier décrit **tout** le cluster : opérateurs, couche sécurité et application. Argo CD le lit dans le dépôt et l'applique ([ADR 005](../docs/decisions/005-gitops-argocd.md)). La CI n'a aucun accès au cluster.
 
-Chaque affirmation de cette page est rejouée par [`verifier.sh`](verifier.sh). Le numéro entre crochets, par exemple **[C2]**, renvoie au contrôle correspondant. Dernier rapport : [35 PASS, 0 FAIL](resultats/verification-20261217-115326.txt), le 17/12/2026, sur un cluster vierge déployé par Argo CD sans intervention. Il était opérationnel en une douzaine de minutes ([ADR 005](../docs/decisions/005-gitops-argocd.md#conséquences)).
+Chaque affirmation de cette page est rejouée par [`verifier.sh`](verifier.sh). Le numéro entre crochets, par exemple **[C2]**, renvoie au contrôle correspondant. Dernier rapport : [36 PASS, 0 FAIL](resultats/verification-20261218-143321.txt), le 18/12/2026, avec les images publiées et signées par la CI et `images-signees` en refus **[B6]**. Le précédent, [35 PASS, 0 FAIL](resultats/verification-20261217-115326.txt) le 17/12/2026, portait sur un cluster vierge déployé par Argo CD sans intervention. Il était opérationnel en une douzaine de minutes ([ADR 005](../docs/decisions/005-gitops-argocd.md#conséquences)).
 
 ## Structure
 
