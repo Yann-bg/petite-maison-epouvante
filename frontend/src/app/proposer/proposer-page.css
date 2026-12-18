@@ -1,48 +1,78 @@
-form {
-  max-width: 40rem;
+/* Formulaire : panneau sombre bordé d'un filet or, champs espacés */
+.panneau {
+  max-width: 44rem;
+  padding: clamp(1.25rem, 0.75rem + 2.5vw, 2.25rem);
+  background: var(--anthracite);
+  border: var(--filet);
+  border-radius: var(--arrondi);
+  box-shadow: var(--ombre);
 }
 
 .champ {
-  margin: 0 0 1.5rem;
+  margin: 0 0 1.75rem;
 }
 
 .champ .aide {
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.45rem;
+}
+
+/* Astérisque des champs obligatoires */
+label span,
+legend span {
+  color: var(--or);
 }
 
 fieldset {
   border: 0;
   padding: 0;
+  margin-inline: 0;
+  min-width: 0;
 }
 
 legend {
-  font-weight: 600;
-  margin-bottom: 0.35rem;
+  padding: 0;
+  margin-bottom: 0.5rem;
 }
 
+/* Type d'annonce : deux tuiles ; la tuile choisie prend le filet or */
 .choix {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  gap: 0.75rem;
 }
 
 .radio {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
+  gap: 0.65rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.1rem 0.5rem 0.9rem;
+  background: var(--carte);
+  border: 1px solid color-mix(in srgb, var(--ivoire-doux) 45%, transparent);
+  border-radius: var(--arrondi);
+  transition: border-color var(--transition), background var(--transition);
 }
 
-.radio input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--sang);
-  margin: 0;
+.radio:hover {
+  border-color: var(--or);
+}
+
+.radio:has(input:checked) {
+  border-color: var(--or);
+  background: color-mix(in srgb, var(--or) 10%, var(--carte));
 }
 
 .radio label {
   margin: 0;
-  font-weight: 400;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Bouton d'envoi : séparé des champs par un filet */
+.envoyer {
+  margin-top: 0.5rem;
+  min-width: 12rem;
 }
 
 #resume-erreurs {
@@ -50,11 +80,33 @@ legend {
 }
 
 #resume-erreurs h2 {
-  font-size: 1.1rem;
+  font-size: 1.35rem;
+}
+
+#resume-erreurs ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+#resume-erreurs a {
+  color: var(--sang-clair);
+}
+
+.alerte,
+.succes {
+  margin-bottom: 1.5rem;
 }
 
 .succes:focus,
 #resume-erreurs:focus {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--flamme);
   outline-offset: 2px;
+}
+
+@media (max-width: 30rem) {
+  .radio,
+  .envoyer {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }

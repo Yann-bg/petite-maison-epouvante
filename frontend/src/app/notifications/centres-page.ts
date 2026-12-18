@@ -12,8 +12,10 @@ import { ErreurChargement } from '../shell/erreur-chargement';
   selector: 'app-centres-page',
   imports: [ErreurChargement],
   template: `
-    <h1 tabindex="-1">{{ langue.t('titre.centres') }}</h1>
-    <p class="intro">{{ langue.t('centres.intro') }}</p>
+    <header class="carton">
+      <h1 tabindex="-1">{{ langue.t('titre.centres') }}</h1>
+      <p class="intro">{{ langue.t('centres.intro') }}</p>
+    </header>
 
     @if (centres.error()) {
       <app-erreur-chargement (reessayer)="centres.reload()" />
@@ -39,44 +41,61 @@ import { ErreurChargement } from '../shell/erreur-chargement';
         <button type="submit" [disabled]="etat() === 'envoi'">{{ langue.t('centres.enregistrer') }}</button>
       </form>
     } @else {
-      <p>{{ langue.t('app.chargement') }}</p>
+      <p class="chargement">{{ langue.t('app.chargement') }}</p>
     }
   `,
   styles: `
+    form {
+      max-width: 48rem;
+    }
     fieldset {
-      border: 1px solid var(--encre-douce);
-      padding: 1rem 1.25rem;
-      margin: 0 0 1.25rem;
-      max-width: 40rem;
-      background: var(--carte);
+      border: var(--filet);
+      border-radius: var(--arrondi);
+      padding: 1.25rem clamp(1rem, 0.5rem + 2vw, 1.75rem) 1.5rem;
+      margin: 0 0 1.5rem;
+      background: var(--anthracite);
+      box-shadow: var(--ombre);
     }
     legend {
-      font-weight: 600;
-      padding: 0 0.35rem;
+      font-family: var(--police-cote);
+      font-size: 0.8125rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--or);
+      padding: 0 0.5rem;
     }
+    /* Une tuile par catégorie ; la tuile cochée prend le filet or */
     .cases {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-      gap: 0.25rem 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+      gap: 0.75rem;
     }
     .cases li {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      min-height: 2.75rem;
+      gap: 0.7rem;
+      min-height: 3rem;
+      padding: 0.5rem 0.9rem;
+      background: var(--carte);
+      border: 1px solid color-mix(in srgb, var(--ivoire-doux) 45%, transparent);
+      border-radius: var(--arrondi);
+      transition: border-color var(--transition), background var(--transition);
     }
-    input {
-      width: 1.25rem;
-      height: 1.25rem;
-      margin: 0;
-      accent-color: var(--sang);
+    .cases li:hover {
+      border-color: var(--or);
+    }
+    .cases li:has(input:checked) {
+      border-color: var(--or);
+      background: color-mix(in srgb, var(--or) 10%, var(--carte));
     }
     label {
+      flex: 1;
       margin: 0;
-      font-weight: 400;
+      cursor: pointer;
     }
-    .succes {
-      max-width: 40rem;
+    .succes,
+    .alerte {
+      margin-bottom: 1.25rem;
     }
   `,
 })

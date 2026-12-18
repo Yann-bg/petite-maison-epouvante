@@ -7,111 +7,187 @@
   left: var(--espace);
   top: -10rem;
   z-index: 10;
-  background: var(--encre);
-  color: var(--blanc);
+  background: var(--or);
+  color: var(--nuit);
   padding: 0.6rem 1rem;
-  font-weight: 600;
+  font-weight: 700;
+  border-radius: var(--arrondi);
 }
 
 .evitement:focus {
   top: var(--espace);
 }
 
+/* Bandeau de titre sur deux rangées : marque et outils, puis navigation sous un filet.
+   Ordre visuel = ordre du DOM = ordre de tabulation. */
 .bandeau {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem 2rem;
-  padding: 1rem max(var(--espace), calc((100% - var(--largeur)) / 2));
-  border-bottom: 3px double var(--encre);
+  padding: 1.1rem max(var(--espace), calc((100% - var(--largeur)) / 2)) 0;
+  background: linear-gradient(180deg, var(--anthracite), color-mix(in srgb, var(--anthracite) 70%, var(--nuit)));
+  border-bottom: 1px solid color-mix(in srgb, var(--or) 55%, transparent);
+  box-shadow: 0 3px 0 -2px color-mix(in srgb, var(--or) 30%, transparent), 0 14px 30px -20px rgb(0 0 0 / 90%);
 }
 
 .marque {
   display: flex;
   flex-direction: column;
-  color: var(--encre);
+  gap: 0.2rem;
+  color: var(--ivoire);
   text-decoration: none;
+}
+
+.marque:hover {
+  color: var(--ivoire);
 }
 
 .marque-nom {
   font-family: var(--police-titre);
-  font-size: 1.35rem;
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.75rem);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
 }
 
+/* Slogan entre deux filets or, comme sous le titre d'une affiche */
 .marque-sous {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-family: var(--police-cote);
-  font-size: 0.8125rem;
-  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--encre-douce);
+  color: var(--or);
+}
+
+.marque-sous::before,
+.marque-sous::after {
+  content: '';
+  height: 1px;
+  width: 1.25rem;
+  background: currentColor;
+}
+
+.marque-sous::after {
+  flex: 1;
 }
 
 .navigation {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
+  border-top: 1px solid color-mix(in srgb, var(--or) 22%, transparent);
 }
 
 .navigation ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
+  gap: 0.25rem 1.6rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .navigation a {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.45rem;
   min-height: 2.75rem;
-  color: var(--encre);
+  color: var(--ivoire-doux);
   text-decoration: none;
-  font-weight: 600;
-  border-bottom: 3px solid transparent;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.navigation a:hover,
+/* Page active : texte ivoire, losange or sous le lien (en plus d'aria-current) */
+.navigation a::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.2rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  background: var(--or);
+  transform: translateX(-50%) rotate(45deg) scale(0);
+  transition: transform var(--transition);
+}
+
+.navigation a:hover {
+  color: var(--ivoire);
+}
+
 .navigation a.actif {
-  border-bottom-color: var(--sang);
+  color: var(--ivoire);
 }
 
+.navigation a.actif::after {
+  transform: translateX(-50%) rotate(45deg) scale(1);
+}
+
+/* Compteur de notifications : cachet de cire */
 .pastille {
+  display: inline-grid;
+  place-items: center;
   font-family: var(--police-cote);
+  font-weight: 700;
   font-size: 0.8125rem;
-  min-width: 1.5rem;
+  min-width: 1.6rem;
+  height: 1.6rem;
   padding: 0 0.35rem;
-  text-align: center;
   border-radius: 1rem;
-  background: var(--sang);
-  color: var(--blanc);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sang) 80%, var(--ivoire)), var(--sang) 55%);
+  color: var(--ivoire);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sang) 35%, transparent);
 }
 
 .outils {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0.5rem 0.9rem;
 }
 
 .langue {
+  font-family: var(--police-cote);
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   background: transparent;
-  color: var(--encre);
-  border-color: var(--encre-douce);
+  color: var(--or);
+  border-color: color-mix(in srgb, var(--or) 60%, transparent);
+  box-shadow: none;
+  padding-inline: 0.8rem;
+}
+
+.langue:hover {
+  background: color-mix(in srgb, var(--or) 10%, transparent);
+  border-color: var(--or);
 }
 
 .identite {
-  color: var(--encre-douce);
-  font-size: 0.925rem;
+  font-family: var(--police-cote);
+  font-size: 0.875rem;
+  color: var(--ivoire-doux);
 }
 
 main {
   max-width: var(--largeur);
   margin: 0 auto;
-  padding: 2rem var(--espace) 4rem;
+  padding: clamp(1.5rem, 1rem + 2vw, 3rem) var(--espace) 5rem;
 }
 
 main:focus {
   outline: none;
+}
+
+@media (max-width: 40rem) {
+  .bandeau {
+    gap: 0.5rem 1rem;
+  }
+
+  .navigation ul {
+    gap: 0 1.1rem;
+  }
 }

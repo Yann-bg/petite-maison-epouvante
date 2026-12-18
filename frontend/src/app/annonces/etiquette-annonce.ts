@@ -32,7 +32,7 @@ import { Langue } from '../i18n/langue';
       @if (a.contrepartie) {
         <p>{{ t('annonces.contrepartie', { contrepartie: a.contrepartie }) }}</p>
       }
-      <p class="aide">{{ dateLisible() }}</p>
+      <p class="aide date">{{ dateLisible() }}</p>
       <ng-content />
     </article>
   `,
@@ -42,21 +42,34 @@ import { Langue } from '../i18n/langue';
       height: 100%;
     }
     h2 {
-      font-size: 1.2rem;
+      font-size: 1.5rem;
+      line-height: 1.15;
       overflow-wrap: anywhere;
     }
     h2 a {
-      color: var(--encre);
+      color: var(--ivoire);
+      text-decoration-color: color-mix(in srgb, var(--or) 50%, transparent);
+    }
+    h2 a:hover {
+      color: var(--or);
     }
     .caracteristiques {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.5rem 0.75rem;
+      color: var(--ivoire-doux);
     }
     .description {
       white-space: pre-line;
       overflow-wrap: anywhere;
+    }
+    .date {
+      margin-top: auto;
+      padding-top: 0.75rem;
+      font-family: var(--police-cote);
+      font-size: 0.8125rem;
+      letter-spacing: 0.04em;
     }
   `,
 })

@@ -1,22 +1,37 @@
+/* File de modération : fiches pleine largeur, actions groupées sous un filet */
 .file {
   display: grid;
-  gap: 1.25rem;
-  max-width: 52rem;
+  gap: 1.5rem;
+  max-width: 56rem;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: var(--filet);
 }
 
 .refus {
-  border-top: 1px dashed var(--encre-douce);
-  padding-top: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem 1.1rem 0;
+  border-left: 3px solid var(--sang-clair);
+  background: var(--anthracite);
+}
+
+.refus .actions {
+  margin-inline: -1.1rem 0;
+  padding: 1rem 1.1rem;
 }
 
 .refus textarea {
   min-height: 6rem;
+  margin-top: 0.4rem;
+}
+
+.alerte,
+.succes {
+  margin-bottom: 1.5rem;
 }
