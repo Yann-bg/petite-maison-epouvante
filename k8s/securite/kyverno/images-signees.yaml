@@ -1,9 +1,10 @@
 # Les images du projet doivent être signées par la CI du dépôt (Cosign, signature sans clé : certificat
 # Sigstore émis pour le workflow .github/workflows/images.yml de Yann-bg/petite-maison-epouvante).
-# En mode Audit jusqu'à la première mise en production : les images de la base sont encore construites
-# en local (k8s/minikube.sh), donc non signées. Les écarts sont consignés dans les rapports de politique
-# (kubectl get policyreports -n epouvante), sans bloquer. Passage en Deny une fois les quatre images
-# publiées et signées par .github/workflows/images.yml, et la vérification constatée sur le cluster.
+# En refus (Deny) depuis le 18/12/2026 : les quatre images déployées viennent de GHCR, signées par la CI
+# et désignées par leur empreinte (k8s/app/pme/images). Vérification constatée sur le cluster avant le
+# passage : tous les pods en service conformes dans les rapports de politique.
+# failurePolicy Fail : si Kyverno ne répond pas, le pod est refusé plutôt qu'admis sans vérification.
+# Le contrôleur qui le crée réessaie : au redémarrage du cluster, les pods attendent que Kyverno soit prêt.
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
@@ -12,10 +13,10 @@ metadata:
     policies.kyverno.io/title: Images signées par la CI
     policies.kyverno.io/severity: high
 spec:
-  validationActions: [Audit]
-  failurePolicy: Ignore
+  validationActions: [Deny]
+  failurePolicy: Fail
   webhookConfiguration:
-    timeoutSeconds: 15
+    timeoutSeconds: 30 # maximum Kubernetes : la première vérification après un redémarrage a dépassé 15 s (18/12/2026), les suivantes 0 à 1 s
   matchConstraints:
     namespaceSelector:
       matchLabels: { kubernetes.io/metadata.name: epouvante }

@@ -110,7 +110,7 @@ Keycloak connaît son adresse publique (`KC_HOSTNAME=https://auth.epouvante.loca
 | Kyverno `conteneurs-durcis` | Racine en lecture seule, limite mémoire et requête CPU sur tous les conteneurs, y compris d'initialisation | **[B4]** |
 | Kyverno `images-autorisees` | Registres autorisés (projet sur GHCR, Strimzi, CloudNativePG, keycloak-config-cli) et version fixée : `latest` ou étiquette absente refusées | **[B3]** |
 | Kyverno `sondes-obligatoires` | Tout Deployment déclare une sonde de disponibilité et une sonde de vie | **[B5]** |
-| Kyverno `images-signees` | Signature Cosign *keyless* par `.github/workflows/images.yml` du dépôt, en mode **audit** | aucun : les images déployées sont encore construites en local, donc non signées |
+| Kyverno `images-signees` | Signature Cosign *keyless* par `.github/workflows/images.yml` du dépôt, en **refus** depuis le 18/12/2026 ; Kyverno injoignable : pod refusé (`failurePolicy: Fail`) | **[B6]** ; pods réels recréés sous la politique : admis |
 
 Les politiques sont testées sans cluster : 19 cas, conformes et fautifs, avec `kyverno test k8s/securite/kyverno/tests`. Chaque règle a été dégradée une à une (11 mutations) : chaque mutation fait échouer au moins un cas.
 
@@ -137,6 +137,8 @@ Toutes les NetworkPolicies sont en **refus par défaut**, entrée et sortie, pui
 
 ## Accès depuis le poste
 
+Sous Windows, [`scripts/lancer.ps1`](../scripts/lancer.ps1) enchaîne tout ce qui suit, après avoir installé les outils et lancé [`minikube.sh`](minikube.sh) : tunnel et redirection en arrière-plan, fichier `hosts`, autorité locale (magasin de la machine), comptes de démonstration, puis affichage des adresses et des identifiants. La procédure manuelle reste décrite ci-dessous.
+
 Procédure suivie le 17/12/2026 sous Windows 11. Le tunnel donne l'adresse `127.0.0.1` à Traefik. Le `curl` de Windows, qui s'appuie sur le magasin de certificats du système, obtient 200 sur https://epouvante.local et sur https://auth.epouvante.local avec un certificat jugé valide. L'interface d'Argo CD s'ouvre dans le navigateur.
 
 1. **Tunnel** : `minikube -p pme tunnel`, dans un terminal PowerShell **administrateur** laissé ouvert. Le service Traefik (`LoadBalancer`) reçoit l'adresse `127.0.0.1`.
@@ -162,7 +164,10 @@ Parcours fait à la main dans le navigateur le 17/12/2026 : alice choisit la cat
 |---|---|
 | Sur Minikube, Argo CD juge sain un `LoadBalancer` ou un Ingress sans adresse externe ([valeurs d'Argo CD](argocd/valeurs/argocd.yaml)) : sans `minikube tunnel`, l'adresse n'arrive jamais et les vagues suivantes resteraient bloquées | Règle propre à Minikube, à retirer sur un cluster doté d'un vrai répartiteur de charge |
 | Un seul nœud : PodDisruptionBudget, répartition entre nœuds et réplication Kafka à 3 ne sont pas éprouvés | Variante `base` sur un cluster de plusieurs nœuds |
-| Images construites en local, non signées : `images-signees` reste en audit | Publication et signature écrites (`images.yml`) : après la première PR de déploiement, vérifier la signature sur le cluster, puis passer la politique en `Deny` |
+| Les 4 composants sont désignés par leur empreinte GHCR (`app/pme/images`) : une image construite en local n'est plus déployée, une modification de code n'atteint le cluster qu'après publication par la CI (PR vers `main`) | Accepté : seules des images scannées et signées tournent. Pour essayer une image locale, retirer son entrée de `app/pme/images` sur une branche, et `images-signees` la refusera : passer par la CI |
+| Première vérification de signature après un redémarrage du cluster : plus de 15 s (cache Sigstore vide), puis 0 à 1 s | Délai du webhook porté à 30 s, le maximum ; au-delà, le pod est refusé et son contrôleur réessaie |
+| Après un redémarrage de Minikube, `user-operator` de Strimzi peut boucler sur sa sonde de vie (charge du démarrage, constaté le 18/12/2026) | `kubectl -n epouvante delete pod -l strimzi.io/name=evenements-entity-operator` ; reprend en 2 min |
+| `scripts/lancer.ps1` éprouvé par morceaux sur le poste de développement (secrets, autorité, état d'Argo CD, mémoire de Docker), pas encore de bout en bout sur un PC vierge | Lancement complet sur un PC Windows sans outils, à consigner ici |
 | Secrets Kubernetes non chiffrés dans etcd | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : chiffrement au repos |
 | Comptes Kafka en SCRAM : mot de passe partagé entre le client et le broker | Plan de remédiation : authentification mTLS par certificat client |
 | Derrière Traefik, trafic interne en HTTP (Traefik vers les services, services vers Keycloak pour les clés) : seules les NetworkPolicies le protègent | [Plan de remédiation](../docs/03-securite/plan-remediation.md) : mTLS entre pods |
