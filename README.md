@@ -99,7 +99,7 @@ En lancement local, chaque service démarre par `spring-boot:test-run` sa propre
 | 2 | Exigences, backlog, architecture technique | ⏳ |
 | 3 | Expérimentations : broker (Kafka contre RabbitMQ), TLS/cert-manager, OpenTelemetry | ⏳ |
 | 4 | Services troc et notification, frontend, Keycloak | ⏳ |
-| 5a | Déploiement Minikube : manifestes, sécurité, Argo CD ([k8s/](k8s/README.md), 35 contrôles sur le cluster) | ✅ cluster vierge déployé par Argo CD sans intervention, en une douzaine de minutes ; 35/35 (17/12) |
+| 5a | Déploiement Minikube : manifestes, sécurité, Argo CD ([k8s/](k8s/README.md), 36 contrôles sur le cluster) | ✅ cluster vierge déployé par Argo CD sans intervention, en une douzaine de minutes ; 35/35 (17/12) |
 | 5c | Accès depuis le poste : tunnel, autorité locale, comptes de démonstration ([k8s/](k8s/README.md#accès-depuis-le-poste)) ; compose de développement avec un Kafka et un PostgreSQL communs | ⏳ accès et parcours annonce → notification vérifiés dans le navigateur (17/12) ; compose à faire |
 | 5b | Images en CI : tag = 7 premiers caractères du commit, scan, SBOM, signature, GHCR ; mise en production en 2 PR vers `main` ([cicd.md](docs/01-processus/cicd.md#mise-en-production-en-deux-pull-requests)) | ✅ 18/12 : les 4 images (commit `a9af71a`) construites, scannées, publiées sur GHCR, signées sans clé, SBOM attesté ; PR de déploiement vérifiée et fusionnée ; Argo CD déploie depuis `main` les images désignées par leur empreinte ; `images-signees` en refus : image signée admise, image non signée refusée (B6), pods réels recréés sous la politique |
 | 6 | Observabilité, tests de charge k6, DAST OWASP ZAP | ⏳ |
