@@ -5,19 +5,19 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 images:
-- digest: sha256:b636f0cd56cfc7d9f409a6daab94dd4328c28501b90175e13a6af36fbd12f7e6
+- digest: sha256:fca5866346fdf1c30e6bfa29b5268b8cec2578d1acf967564dacd83d9976afab
   name: ghcr.io/yann-bg/petite-maison-epouvante/frontend
   newName: ghcr.io/yann-bg/petite-maison-epouvante/frontend
-  newTag: b1f8c05
-- digest: sha256:2e41d291fc2f984d9df0733fbeaeb2e5a31315bc081225cdf79103f40d4143f5
+  newTag: a9af71a
+- digest: sha256:885a53d994c2f1c2017d1c14d6e0f2cfb76b65065c5abe587dec6c7b8e39e927
   name: ghcr.io/yann-bg/petite-maison-epouvante/keycloak
   newName: ghcr.io/yann-bg/petite-maison-epouvante/keycloak
-  newTag: b1f8c05
-- digest: sha256:99b5c06170faa3a90f6d26e89cdb77b4ded539885c6773ace9061fc163f30729
+  newTag: a9af71a
+- digest: sha256:8b3adcd8421d1744816d9d159200f4af1d6dadd57153c1afd23c85d3b7430192
   name: ghcr.io/yann-bg/petite-maison-epouvante/notification
   newName: ghcr.io/yann-bg/petite-maison-epouvante/notification
-  newTag: b1f8c05
-- digest: sha256:4a87c87041b744d6f94bc2a645d569ea94f5db6d0f057a5bd1d54cb7ed2e208c
+  newTag: a9af71a
+- digest: sha256:f8ccb803052abd27b03e16aa6adf33b7b8e8b398d3e44652c5b5e9398155abe8
   name: ghcr.io/yann-bg/petite-maison-epouvante/troc
   newName: ghcr.io/yann-bg/petite-maison-epouvante/troc
-  newTag: b1f8c05
+  newTag: a9af71a
