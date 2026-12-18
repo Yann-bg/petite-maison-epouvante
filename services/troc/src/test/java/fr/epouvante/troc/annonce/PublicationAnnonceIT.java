@@ -1,6 +1,7 @@
 package fr.epouvante.troc.annonce;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -73,8 +74,11 @@ class PublicationAnnonceIT extends IntegrationBase {
 
         assertThat(jdbc.queryForObject("select statut from annonce where id = ?", String.class, UUID.fromString(id)))
             .isEqualTo("PUBLIEE");
-        assertThat(jdbc.queryForObject("select publie_le is not null from outbox_evenement where cle = ?", Boolean.class, id))
-            .as("événement marqué publié après l'accusé de réception").isTrue();
+        // Le relais marque l'événement après l'accusé de réception de Kafka, au commit de sa transaction :
+        // le message peut être lu avant ce commit (échec constaté en CI le 18/12/2026). D'où l'attente.
+        await("événement marqué publié après l'accusé de réception").atMost(Duration.ofSeconds(5))
+            .untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "select publie_le is not null from outbox_evenement where cle = ?", Boolean.class, id)).isTrue());
     }
 
     @Test

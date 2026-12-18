@@ -47,7 +47,7 @@ Actions manuelles :
 
 - passer chaque paquet GHCR en **public** après sa première publication (GHCR crée les paquets privés, même pour un dépôt public) ;
 - si un paquet existait avant le premier passage de `images.yml` (créé à la main ou par un autre dépôt), lui donner l'accès en écriture pour ce dépôt : *Package settings*, *Manage Actions access*, rôle *Write*. Piste à vérifier si GHCR répond `denied` à la publication, après l'envoi des couches : constaté une fois pour `troc` le 17/12/2026, passé au run suivant le 18/12 sans changement de notre côté, cause non établie ;
-- ramener `main` dans `dev` après chaque PR de déploiement, sinon les PR `dev` → `main` suivantes divergent ;
+- ramener `main` dans `dev` (PR `main` → `dev`) après chaque PR de déploiement, **avant** de pousser dans `dev` : sinon la branche `deploiement/<tag>` suivante part d'un fichier d'images vide, alors que `main` contient les empreintes précédentes, et entre en conflit avec `main` (constaté le 18/12/2026 pour `deploiement/d9b0a54`) ;
 - ouvrir la PR 2 **après** la fusion de la PR 1 : avant, sa comparaison avec `main` contiendrait aussi tout le code.
 - fusionner la PR 1 par **Create a merge commit**, jamais par *Squash* ni *Rebase* : la branche `deploiement/<tag>` part du commit de tête de la PR 1, et le contrôle compare avec `origin/main...HEAD` (depuis l'ancêtre commun). Après un *Squash*, ce commit ne serait pas dans `main` : la PR 2 montrerait tout le code et serait refusée.
 
