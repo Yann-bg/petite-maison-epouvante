@@ -4,4 +4,20 @@
 # Un composant absent de la liste garde l'image de la base (construite et chargée par k8s/minikube.sh).
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
-images: []
+images:
+- digest: sha256:b636f0cd56cfc7d9f409a6daab94dd4328c28501b90175e13a6af36fbd12f7e6
+  name: ghcr.io/yann-bg/petite-maison-epouvante/frontend
+  newName: ghcr.io/yann-bg/petite-maison-epouvante/frontend
+  newTag: b1f8c05
+- digest: sha256:2e41d291fc2f984d9df0733fbeaeb2e5a31315bc081225cdf79103f40d4143f5
+  name: ghcr.io/yann-bg/petite-maison-epouvante/keycloak
+  newName: ghcr.io/yann-bg/petite-maison-epouvante/keycloak
+  newTag: b1f8c05
+- digest: sha256:99b5c06170faa3a90f6d26e89cdb77b4ded539885c6773ace9061fc163f30729
+  name: ghcr.io/yann-bg/petite-maison-epouvante/notification
+  newName: ghcr.io/yann-bg/petite-maison-epouvante/notification
+  newTag: b1f8c05
+- digest: sha256:4a87c87041b744d6f94bc2a645d569ea94f5db6d0f057a5bd1d54cb7ed2e208c
+  name: ghcr.io/yann-bg/petite-maison-epouvante/troc
+  newName: ghcr.io/yann-bg/petite-maison-epouvante/troc
+  newTag: b1f8c05
