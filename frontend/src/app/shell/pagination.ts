@@ -29,20 +29,35 @@ import { Langue } from '../i18n/langue';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem 1.5rem;
-      margin-top: 2rem;
-      padding-top: 1rem;
-      border-top: 1px dashed var(--encre-douce);
+      justify-content: center;
+      gap: 0.75rem 1.5rem;
+      margin-top: 2.5rem;
+      padding-top: 1.5rem;
+      border-top: var(--filet);
     }
     .position {
       margin: 0;
       font-family: var(--police-cote);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-size: 0.875rem;
+      color: var(--ivoire-doux);
     }
     a {
       display: inline-flex;
       align-items: center;
       min-height: 2.75rem;
-      font-weight: 600;
+      padding: 0 1.1rem;
+      font-weight: 700;
+      text-decoration: none;
+      color: var(--or);
+      border: 1px solid color-mix(in srgb, var(--or) 55%, transparent);
+      border-radius: var(--arrondi);
+      transition: background var(--transition), color var(--transition);
+    }
+    a:hover {
+      color: var(--ivoire);
+      background: color-mix(in srgb, var(--or) 12%, transparent);
     }
   `,
 })

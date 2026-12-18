@@ -12,7 +12,7 @@ import { TitreTraduit } from '../shell/titre-traduit';
   selector: 'app-annonce-page',
   imports: [RouterLink, ErreurChargement],
   template: `
-    <p><a routerLink="/annonces">{{ langue.t('annonces.retour') }}</a></p>
+    <p class="retour"><a routerLink="/annonces">{{ langue.t('annonces.retour') }}</a></p>
     @if (annonce.hasValue()) {
       @let a = annonce.value();
       <article class="etiquette fiche">
@@ -34,49 +34,75 @@ import { TitreTraduit } from '../shell/titre-traduit';
         </dl>
         <p class="description">{{ a.description }}</p>
         @if (a.contrepartie) {
-          <p>{{ langue.t('annonces.contrepartie', { contrepartie: a.contrepartie }) }}</p>
+          <p class="contrepartie">{{ langue.t('annonces.contrepartie', { contrepartie: a.contrepartie }) }}</p>
         }
-        <p class="aide">{{ langue.t('annonces.publieeLe', { date: langue.date(a.publieeLe) }) }}</p>
+        <p class="aide date">{{ langue.t('annonces.publieeLe', { date: langue.date(a.publieeLe) }) }}</p>
       </article>
     } @else {
       <h1 tabindex="-1">{{ langue.t('titre.annonce') }}</h1>
       @if (introuvable()) {
-        <p>{{ langue.t('annonces.introuvable') }}</p>
+        <p class="vide">{{ langue.t('annonces.introuvable') }}</p>
       } @else if (annonce.error()) {
         <app-erreur-chargement (reessayer)="annonce.reload()" />
       } @else {
-        <p>{{ langue.t('app.chargement') }}</p>
+        <p class="chargement">{{ langue.t('app.chargement') }}</p>
       }
     }
   `,
   styles: `
+    .retour a {
+      font-family: var(--police-cote);
+      font-size: 0.875rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
     .fiche {
-      max-width: 48rem;
-      padding: 1.5rem 1.5rem 1.5rem 2.2rem;
+      max-width: 52rem;
+      padding: clamp(1.5rem, 1rem + 2vw, 2.5rem) clamp(1.25rem, 1rem + 2vw, 2.75rem) clamp(1.5rem, 1rem + 2vw, 2.5rem) 2.6rem;
     }
     h1 {
       overflow-wrap: anywhere;
     }
+    /* Fiche technique : cases séparées par des filets, comme le dos d'une jaquette. Le filet du premier
+       élément de chaque ligne est décalé hors du cadre et masqué : le repli reste propre sur mobile. */
     dl {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.75rem 2rem;
-      margin: 0 0 1.25rem;
+      overflow: hidden;
+      margin: 0.5rem 0 1.75rem;
+      border-block: var(--filet);
+    }
+    dl > div {
+      flex: 1 1 10rem;
+      margin-left: -1px;
+      padding: 0.85rem 1rem;
+      border-left: var(--filet);
     }
     dt {
       font-family: var(--police-cote);
       font-size: 0.8125rem;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--encre-douce);
+      color: var(--or);
+      margin-bottom: 0.3rem;
     }
     dd {
       margin: 0;
-      font-weight: 600;
+      font-weight: 700;
     }
     .description {
+      font-size: 1.0625rem;
       white-space: pre-line;
       overflow-wrap: anywhere;
+    }
+    .contrepartie {
+      border-left: 3px solid var(--or);
+      padding-left: 0.85rem;
+      font-style: italic;
+    }
+    .date {
+      font-family: var(--police-cote);
+      font-size: 0.8125rem;
     }
   `,
 })

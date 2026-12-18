@@ -1,9 +1,9 @@
-<header class="entete">
+<header class="entete carton">
   <h1 tabindex="-1">{{ langue.t('titre.annonces') }}</h1>
   <p class="intro">{{ langue.t('annonces.intro') }}</p>
 
   <form class="filtre" (submit)="filtrer($event, liste.value)">
-    <div>
+    <div class="filtre-champ">
       <label for="categorie">{{ langue.t('annonces.filtre') }}</label>
       <select id="categorie" #liste>
         <option value="TOUTES" [selected]="categorieChoisie() === null">{{ libelleCategorie('TOUTES') }}</option>
@@ -32,5 +32,5 @@
     <app-pagination [page]="resultat.page + 1" [pages]="resultat.pages" />
   }
 } @else {
-  <p>{{ langue.t('app.chargement') }}</p>
+  <p class="chargement">{{ langue.t('app.chargement') }}</p>
 }

@@ -72,7 +72,7 @@ Limite assumée ([ADR 007](../docs/decisions/007-session-navigateur.md)) : un re
 
 | Critère | Mise en œuvre | Preuve |
 |---|---|---|
-| 3.2, 3.3 Contrastes | Couleurs définies dans `theme.ts` et posées en variables CSS au démarrage ; chaque paire utilisée est listée et calculée (formule WCAG) : ≥ 4,5:1 pour le texte, ≥ 3:1 pour le focus et les bordures de champs | `theme.spec.ts` (15 paires) |
+| 3.2, 3.3 Contrastes | Couleurs définies dans `theme.ts` et posées en variables CSS au démarrage ; chaque paire utilisée est listée et calculée (formule WCAG) : ≥ 4,5:1 pour le texte, ≥ 3:1 pour le focus et les bordures de champs | `theme.spec.ts` (23 paires) |
 | 3.1 Information pas seulement par la couleur | État « Lue » ou « Non lue » écrit ; champ en erreur signalé par un texte et une bordure plus épaisse | `notifications-page.spec.ts` |
 | 6.1 Liens et boutons explicites | « Valider « Masque » », « Marquer « … » comme lue » : chaque action nomme son annonce | `moderation-page.spec.ts` |
 | 7.5 Messages de statut | Une seule zone `aria-live="polite"` ; un message répété est vidé puis reposé pour être relu ; pannes en `role="alert"` | `annonceur.spec.ts`, `app.spec.ts` |
@@ -85,7 +85,7 @@ Limite assumée ([ADR 007](../docs/decisions/007-session-navigateur.md)) : un re
 | 7.4 Changement de contexte | Le filtre de catégorie s'applique par un bouton, jamais à la sélection | `annonces-page.spec.ts` |
 | Ensemble | Audit axe-core (WCAG 2.1 A et AA, bonnes pratiques) sur chaque page, y compris formulaire en erreur et refus ouvert | 9 audits (7 pages et les 2 pages d'information) ; un témoin prouve que l'audit détecte une image sans alternative, un champ sans étiquette et un bouton sans nom |
 
-Aussi : boutons, liens de navigation et cases d'au moins 44 px de haut, grilles fluides (`minmax(min(100%, …))`) et navigation qui passe à la ligne, `prefers-reduced-motion` respecté, aucune police téléchargée.
+Aussi : boutons, liens de navigation et cases d'au moins 44 px de haut, grilles fluides (`minmax(min(100%, …))`) et navigation qui passe à la ligne, `prefers-reduced-motion` respecté (bougie de chargement et transitions figées). Polices servies par l'application elle-même (`public/polices/`, licence SIL OFL jointe) : IM Fell English pour les titres, Atkinson Hyperlegible Next pour le texte, Courier Prime pour les cotes et dates ; aucun appel à un CDN, la CSP garde `font-src 'self'`.
 
 Ce que l'automatisation ne couvre pas : jsdom ne calcule pas la mise en page, et axe-core ne détecte qu'une partie des critères. Une revue manuelle reste à faire sur l'environnement déployé : clavier, lecteur d'écran (NVDA), zoom à 200 % et largeur de 320 px (critère 10.11).
 
@@ -135,7 +135,7 @@ npx ng test --watch=false --coverage   # Vitest + jsdom
 npx ng build                           # build de production
 ```
 
-157 tests dans 19 fichiers, environ 6 s hors compilation. Couverture : 98,2 % des lignes, 96,7 % des branches (point d'entrée `main.ts` et aides de test exclus). Le rapport `coverage/frontend/lcov.info` est transmis à Sonar.
+165 tests dans 19 fichiers, environ 6 s hors compilation. Couverture : 98,2 % des lignes, 96,7 % des branches (point d'entrée `main.ts` et aides de test exclus). Le rapport `coverage/frontend/lcov.info` est transmis à Sonar.
 
 Les pages sont testées avec le **vrai routeur** (`RouterTestingHarness`, liaison des paramètres d'adresse) et un faux serveur HTTP (`HttpTestingController`) : chaque test vérifie la requête émise, puis le rendu pour une réponse, une erreur ou une liste vide.
 

@@ -6,6 +6,18 @@
     <span class="marque-sous">{{ t('app.troc') }}</span>
   </a>
 
+  <div class="outils">
+    <button type="button" class="langue" [attr.lang]="t('langue.autreCode')" (click)="changerLangue()">{{ t('langue.autre') }}</button>
+    @if (session.connecte()) {
+      @if (session.pseudonyme(); as pseudonyme) {
+        <span class="identite">{{ t('session.connecte', { pseudonyme }) }}</span>
+      }
+      <button type="button" class="secondaire" (click)="session.deconnecter()">{{ t('session.deconnexion') }}</button>
+    } @else {
+      <button type="button" class="connexion" (click)="session.connecter()">{{ t('session.connexion') }}</button>
+    }
+  </div>
+
   <nav class="navigation" [attr.aria-label]="t('app.navigation')">
     <ul>
       <li><a routerLink="/annonces" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ t('nav.annonces') }}</a></li>
@@ -27,18 +39,6 @@
       }
     </ul>
   </nav>
-
-  <div class="outils">
-    <button type="button" class="langue" [attr.lang]="t('langue.autreCode')" (click)="changerLangue()">{{ t('langue.autre') }}</button>
-    @if (session.connecte()) {
-      @if (session.pseudonyme(); as pseudonyme) {
-        <span class="identite">{{ t('session.connecte', { pseudonyme }) }}</span>
-      }
-      <button type="button" class="secondaire" (click)="session.deconnecter()">{{ t('session.deconnexion') }}</button>
-    } @else {
-      <button type="button" class="connexion" (click)="session.connecter()">{{ t('session.connexion') }}</button>
-    }
-  </div>
 </header>
 
 <main id="contenu" tabindex="-1">

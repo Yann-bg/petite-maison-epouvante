@@ -18,7 +18,7 @@ describe('thème', () => {
   it('expose chaque couleur en variable CSS sur la racine', () => {
     const racine = document.createElement('div');
     appliquerTheme(racine);
-    expect(racine.style.getPropertyValue('--papier')).toBe(COULEURS.papier);
-    expect(racine.style.getPropertyValue('--encre-douce')).toBe(COULEURS.encreDouce);
+    expect(racine.style.getPropertyValue('--nuit')).toBe(COULEURS.nuit);
+    expect(racine.style.getPropertyValue('--ivoire-doux')).toBe(COULEURS.ivoireDoux);
   });
 });

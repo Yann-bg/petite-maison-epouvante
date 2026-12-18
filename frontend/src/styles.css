@@ -1,14 +1,81 @@
 /*
- * Styles globaux. Les couleurs sont des variables posées par src/app/theme/theme.ts (source unique, contraste
- * vérifié par test) : aucune couleur en dur ici. Polices système uniquement : aucune requête vers un CDN.
+ * Styles globaux : design system « bibliothèque d'épouvante à la chandelle ».
+ * Couleurs : variables posées par src/app/theme/theme.ts (source unique, contraste vérifié par test) ;
+ * aucune couleur en dur ici, sauf des transparences d'ombre et de grain, sans rôle de texte.
+ * Polices embarquées dans public/polices (licence OFL, fichiers OFL-*.txt) : aucune requête vers un CDN.
+ *   IM Fell English            : titres, caractères d'imprimerie du XVIIe siècle (vieux livres)
+ *   Atkinson Hyperlegible Next : texte et interface, dessinée pour la lisibilité
+ *   Courier Prime              : cotes, catégories, métadonnées (fiche tapée à la machine)
  */
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/polices/im-fell-english-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/polices/im-fell-english-latin-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/polices/atkinson-hyperlegible-next-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/polices/atkinson-hyperlegible-next-latin-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/polices/atkinson-hyperlegible-next-latin-700-normal.woff2') format('woff2');
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('/polices/courier-prime-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('/polices/courier-prime-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --police-titre: Rockwell, 'Rockwell Nova', 'Roboto Slab', 'DejaVu Serif', Georgia, serif;
-  --police-texte: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
-  --police-cote: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'DejaVu Sans Mono', monospace;
+  --police-titre: 'IM Fell English', 'Iowan Old Style', Georgia, serif;
+  --police-texte: 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --police-cote: 'Courier Prime', 'Courier New', ui-monospace, monospace;
   --espace: 1rem;
-  --largeur: 72rem;
-  color-scheme: light;
+  --largeur: 76rem;
+  --arrondi: 3px;
+  --filet: 1px solid color-mix(in srgb, var(--or) 45%, transparent);
+  --ombre: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 12px 28px -14px rgb(0 0 0 / 85%);
+  --transition: 180ms ease-out;
+  /* Grain de pellicule : bruit SVG, fixe (aucune animation) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  color-scheme: dark;
 }
 
 *,
@@ -20,29 +87,53 @@
 html {
   font-family: var(--police-texte);
   font-size: 100%;
-  line-height: 1.55;
-  color: var(--encre);
-  background: var(--papier);
+  line-height: 1.6;
+  color: var(--ivoire);
+  background: var(--nuit);
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--papier);
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -10%, color-mix(in srgb, var(--bordeaux) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 110%, rgb(0 0 0 / 55%), transparent 60%),
+    var(--nuit);
+  background-attachment: fixed;
+}
+
+/* Grain de pellicule sur toute la page, sous le contenu : l'application passe au-dessus (z-index 1) */
+app-root {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--grain);
+  opacity: 0.06;
+  mix-blend-mode: overlay;
 }
 
 h1,
 h2,
 h3 {
   font-family: var(--police-titre);
-  line-height: 1.15;
+  font-weight: 400;
+  line-height: 1.12;
   margin: 0 0 0.5em;
+  color: var(--ivoire);
 }
 
 h1 {
-  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem);
-  letter-spacing: 0.01em;
+  font-size: clamp(2.1rem, 1.4rem + 3vw, 3.6rem);
+  letter-spacing: 0.005em;
 }
 
 h1:focus {
@@ -50,12 +141,12 @@ h1:focus {
 }
 
 h1:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 4px;
+  outline: 3px solid var(--flamme);
+  outline-offset: 6px;
 }
 
 h2 {
-  font-size: 1.3rem;
+  font-size: 1.45rem;
 }
 
 p {
@@ -64,95 +155,285 @@ p {
 }
 
 a {
-  color: var(--sang);
-  text-underline-offset: 0.18em;
+  color: var(--or);
+  text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
+  transition: color var(--transition), text-decoration-thickness var(--transition);
 }
 
 a:hover {
+  color: var(--ivoire);
   text-decoration-thickness: 2px;
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline: 3px solid var(--flamme);
+  outline-offset: 3px;
 }
 
+::selection {
+  background: var(--bordeaux);
+  color: var(--ivoire);
+}
+
+/* --- Boutons ------------------------------------------------------------------------------------------- */
 button {
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   cursor: pointer;
-  border-radius: 2px;
-  border: 2px solid var(--sang);
-  background: var(--sang);
-  color: var(--blanc);
-  padding: 0.55rem 1.1rem;
+  border-radius: var(--arrondi);
+  border: 1px solid var(--bordeaux);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sang) 35%, var(--bordeaux)), var(--bordeaux));
+  color: var(--ivoire);
+  padding: 0.6rem 1.3rem;
   min-height: 2.75rem;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 35%, transparent), 0 6px 16px -10px rgb(0 0 0 / 90%);
+  transition: background var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+button:hover {
+  background: var(--sang);
+  border-color: var(--sang);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 60%, transparent), 0 8px 22px -10px color-mix(in srgb, var(--sang) 70%, transparent);
+}
+
+button:active {
+  transform: translateY(1px);
 }
 
 button.secondaire {
   background: transparent;
-  color: var(--sang);
+  color: var(--ivoire);
+  border-color: var(--ivoire-doux);
+  box-shadow: none;
+}
+
+button.secondaire:hover {
+  border-color: var(--or);
+  color: var(--or);
+  background: color-mix(in srgb, var(--or) 8%, transparent);
 }
 
 button[disabled] {
   cursor: progress;
-  opacity: 0.75;
+  opacity: 0.6;
+  transform: none;
 }
 
-label {
+/* --- Champs -------------------------------------------------------------------------------------------- */
+label,
+legend {
   display: block;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
+  font-weight: 700;
+  margin-bottom: 0.3rem;
+  color: var(--ivoire);
 }
 
 input[type='text'],
 textarea,
 select {
   font: inherit;
-  color: var(--encre);
+  color: var(--ivoire);
   background: var(--carte);
-  border: 2px solid var(--encre-douce);
-  border-radius: 2px;
-  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--ivoire-doux);
+  border-radius: var(--arrondi);
+  padding: 0.6rem 0.75rem;
   width: 100%;
   max-width: 40rem;
+  min-height: 2.75rem;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 35%);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+input[type='text']:hover,
+textarea:hover,
+select:hover {
+  border-color: var(--or);
+}
+
+input[type='text']:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--flamme);
+  outline-offset: 1px;
+  border-color: var(--or);
+}
+
+/* Liste déroulante : flèche dessinée en CSS (couleur or), l'apparence native ne suit pas le thème */
+select {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--or) 50%),
+    linear-gradient(135deg, var(--or) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.15rem) 50%,
+    calc(100% - 0.8rem) 50%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+select option {
+  background: var(--anthracite);
+  color: var(--ivoire);
 }
 
 textarea {
   min-height: 9rem;
   resize: vertical;
+  line-height: 1.55;
 }
 
-[aria-invalid='true'] {
-  border-color: var(--sang);
-  border-width: 3px;
+/* Cases et boutons radio : dessinés pour suivre le thème, taille 1,25 rem (cible confortable avec le libellé) */
+input[type='radio'],
+input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  display: inline-grid;
+  place-content: center;
+  background: var(--carte);
+  border: 1px solid var(--ivoire-doux);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+input[type='checkbox'] {
+  border-radius: var(--arrondi);
+}
+
+input[type='radio']::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  transform: scale(0);
+  background: var(--or);
+  transition: transform var(--transition);
+}
+
+input[type='checkbox']::before {
+  content: '';
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: scale(0);
+  background: var(--nuit);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transition: transform var(--transition);
+}
+
+input[type='radio']:checked,
+input[type='radio']:hover,
+input[type='checkbox']:hover {
+  border-color: var(--or);
+}
+
+input[type='checkbox']:checked {
+  background: var(--or);
+  border-color: var(--or);
+}
+
+input[type='radio']:checked::before,
+input[type='checkbox']:checked::before {
+  transform: scale(1);
+}
+
+:is(input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--sang-clair);
+  box-shadow: inset 4px 0 0 var(--sang-clair), inset 0 2px 6px rgb(0 0 0 / 35%);
+}
+
+/* Sur une case ou un bouton radio, le filet gauche dessinerait un croissant : la bordure suffit */
+input[type='radio'][aria-invalid='true'],
+input[type='checkbox'][aria-invalid='true'] {
+  box-shadow: none;
 }
 
 .aide {
-  color: var(--encre-douce);
+  color: var(--ivoire-doux);
   font-size: 0.925rem;
   margin: 0.15rem 0 0;
 }
 
 .erreur {
-  color: var(--sang);
-  font-weight: 600;
-  margin: 0.25rem 0 0;
+  color: var(--sang-clair);
+  font-weight: 700;
+  margin: 0.35rem 0 0;
 }
 
-.succes {
-  border-left: 6px solid var(--pharmacie);
-  background: var(--carte);
-  color: var(--encre);
-  padding: 0.75rem 1rem;
+/* --- Messages : confirmation, alerte, chargement, vide ---------------------------------------------------- */
+.succes,
+.alerte {
+  position: relative;
+  background: var(--anthracite);
+  color: var(--ivoire);
+  border: var(--filet);
+  border-left: 4px solid var(--or);
+  border-radius: var(--arrondi);
+  padding: 1rem 1.25rem;
+  max-width: 48rem;
+  box-shadow: var(--ombre);
 }
 
 .alerte {
-  border-left: 6px solid var(--sang);
-  background: var(--carte);
-  color: var(--encre);
-  padding: 0.75rem 1rem;
+  border-left-color: var(--sang-clair);
+}
+
+.succes > :last-child,
+.alerte > :last-child {
+  margin-bottom: 0;
+}
+
+.alerte button,
+.succes button {
+  margin-top: 0.25rem;
+}
+
+/* État d'attente : une bougie qui vacille, immobile si le mouvement est réduit */
+.chargement {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: var(--police-cote);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.875rem;
+  color: var(--ivoire-doux);
+}
+
+.chargement::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.85rem;
+  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+  background: radial-gradient(circle at 50% 70%, var(--ivoire) 0 20%, var(--flamme) 45%, transparent 75%);
+  box-shadow: 0 0 14px 3px color-mix(in srgb, var(--flamme) 45%, transparent);
+  animation: vacille 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes vacille {
+  0% { transform: scale(1, 1) rotate(-2deg); opacity: 0.85; }
+  50% { transform: scale(0.92, 1.08) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1.04, 0.95) rotate(-1deg); opacity: 0.9; }
+}
+
+.vide {
+  border: 1px dashed color-mix(in srgb, var(--ivoire-doux) 55%, transparent);
+  border-radius: var(--arrondi);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  font-family: var(--police-titre);
+  font-style: italic;
+  font-size: 1.25rem;
+  color: var(--ivoire-doux);
+  max-width: none;
 }
 
 .visuellement-cache {
@@ -173,47 +454,117 @@ textarea {
   padding: 0;
 }
 
-/* Étiquette de vidéoclub : signature visuelle des annonces (bord perforé, cote d'inventaire) */
-.etiquette {
+/* --- Carton d'intertitre : en-tête de chaque page (signature visuelle) -------------------------------------
+ * Comme les cartons des films muets d'épouvante : double filet or, coins marqués, texte centré à gauche.
+ * Le carton porte le h1 et le texte d'introduction de la page ; il ne change ni l'ordre ni les titres. */
+.carton {
   position: relative;
-  background: var(--carte);
-  border: 1px solid var(--encre-douce);
-  border-left: 0;
-  padding: 1rem 1.1rem 1rem 1.6rem;
-  height: 100%;
+  margin: 0 0 2.5rem;
+  padding: clamp(1.5rem, 1rem + 2.5vw, 2.75rem) clamp(1.25rem, 0.75rem + 3vw, 3rem);
+  background:
+    radial-gradient(ellipse 70% 120% at 0% 0%, color-mix(in srgb, var(--or) 7%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--anthracite), color-mix(in srgb, var(--anthracite) 60%, var(--nuit)));
+  border: 1px solid color-mix(in srgb, var(--or) 55%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--or) 25%, transparent);
+  outline-offset: -7px;
+  box-shadow: var(--ombre);
 }
 
+/* Coins : petits losanges or posés sur le cadre intérieur */
+.carton::before,
+.carton::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  width: 9px;
+  height: 9px;
+  background: var(--or);
+  transform: rotate(45deg);
+}
+
+.carton::before {
+  left: 3px;
+}
+
+.carton::after {
+  right: 3px;
+}
+
+.carton > :last-child {
+  margin-bottom: 0;
+}
+
+.carton .intro {
+  font-size: 1.125rem;
+  color: var(--ivoire-doux);
+  max-width: 60ch;
+}
+
+/* --- Fiche de vidéoclub : annonce en résumé et fiche de détail --------------------------------------------- */
+.etiquette {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ivoire) 4%, transparent), transparent 40%),
+    var(--carte);
+  border: 1px solid color-mix(in srgb, var(--ivoire-doux) 30%, transparent);
+  border-left: 0;
+  border-radius: 0 var(--arrondi) var(--arrondi) 0;
+  padding: 1.1rem 1.25rem 1.1rem 1.9rem;
+  box-shadow: var(--ombre);
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+/* Bord perforé de la fiche de location, avec sa ligne de pointillés */
 .etiquette::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
-  width: 0.7rem;
-  background: radial-gradient(circle at 0 50%, var(--papier) 0.28rem, transparent 0.3rem) 0 0 / 0.7rem 1rem repeat-y;
-  border-right: 1px dashed var(--encre-douce);
+  width: 0.8rem;
+  background: radial-gradient(circle at 0 50%, var(--nuit) 0.3rem, transparent 0.32rem) 0 0 / 0.8rem 1.1rem repeat-y;
+  border-right: 1px dashed color-mix(in srgb, var(--or) 50%, transparent);
 }
 
+.etiquette:hover,
+.etiquette:focus-within {
+  border-color: color-mix(in srgb, var(--or) 60%, transparent);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 5%) inset, 0 18px 34px -16px rgb(0 0 0 / 95%);
+}
+
+/* Cote d'inventaire : catégorie et numéro, tapés à la machine, avec un filet sous le bandeau */
 .cote {
   font-family: var(--police-cote);
   font-size: 0.8125rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--encre-douce);
-  margin: 0 0 0.4rem;
+  color: var(--or);
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: var(--filet);
 }
 
+/* Tampon encreur : type de l'annonce (échange ou don) */
 .tampon {
   display: inline-block;
   font-family: var(--police-cote);
+  font-weight: 700;
   font-size: 0.8125rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  color: var(--or);
   border: 2px solid currentColor;
-  padding: 0.05rem 0.4rem;
-  color: var(--pharmacie);
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+  padding: 0 0.45rem;
+  transform: rotate(-2deg);
 }
 
 .tampon.don {
-  color: var(--sang);
+  color: var(--sang-clair);
+  transform: rotate(1.5deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -221,6 +572,7 @@ textarea {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

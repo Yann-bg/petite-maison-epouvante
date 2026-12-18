@@ -1,48 +1,65 @@
 /**
- * Couleurs du thème : source unique. main.ts les pose en variables CSS (--papier, --encre-douce…) avant le
+ * Couleurs du thème : source unique. main.ts les pose en variables CSS (--nuit, --ivoire-doux…) avant le
  * démarrage, et theme.spec.ts vérifie le contraste de chaque paire réellement utilisée par les feuilles de style.
  * Ajouter une paire dans le CSS impose de l'ajouter ici.
+ *
+ * Direction : bibliothèque d'épouvante à la chandelle. Fonds charbon, texte ivoire vieilli, or des reliures
+ * pour les liens et les filets, bordeaux pour l'action principale. Le rouge reste un accent.
  */
 export const COULEURS = {
-  /** Fond de page : papier gris-vert froid d'une fiche d'inventaire. */
-  papier: '#E4E9E2',
-  /** Fond des étiquettes d'annonce et des champs. */
-  carte: '#F8FAF6',
-  encre: '#191D23',
-  encreDouce: '#474F59',
-  /** Accent : sang séché. Liens, bouton principal, erreurs. */
-  sang: '#8A1B2C',
-  /** Secondaire : verre de pharmacie. Confirmations, statut « lue ». */
-  pharmacie: '#1C5853',
-  /** Texte sur fond sang ou pharmacie. */
-  blanc: '#FFFFFF',
-  /** Anneau de focus : visible sur le papier, la carte et le bouton sang. */
-  focus: '#C2560F',
+  /** Fond de page : noir charbon. */
+  nuit: '#141416',
+  /** Fond secondaire : bandeau, panneaux de formulaire. */
+  anthracite: '#202024',
+  /** Surface des fiches d'annonce et des champs. */
+  carte: '#29272A',
+  /** Texte principal : ivoire vieilli. */
+  ivoire: '#E9E0D0',
+  /** Texte secondaire, bordures de champs. */
+  ivoireDoux: '#B3A99A',
+  /** Or vieilli des reliures : liens, filets, cotes, confirmations. */
+  or: '#B49A65',
+  /** Accent principal : bordeaux profond. Fond du bouton principal. */
+  bordeaux: '#791F32',
+  /** Accent secondaire : rouge sombre. Survol du bouton principal, pastille des notifications. */
+  sang: '#A52A36',
+  /** Rouge lisible sur fond sombre : erreurs, mentions « non lue » et « don ». */
+  sangClair: '#F08A8F',
+  /** Anneau de focus : flamme de bougie, visible sur tous les fonds et sur le bouton bordeaux. */
+  flamme: '#F2B544',
 } as const;
 
 export type Couleur = keyof typeof COULEURS;
 
 /** [texte, fond] : RGAA 3.2, 4,5:1 pour du texte de taille courante. */
 export const PAIRES_TEXTE: readonly (readonly [Couleur, Couleur])[] = [
-  ['encre', 'papier'],
-  ['encre', 'carte'],
-  ['encreDouce', 'papier'],
-  ['encreDouce', 'carte'],
-  ['sang', 'papier'],
-  ['sang', 'carte'],
-  ['pharmacie', 'papier'],
-  ['pharmacie', 'carte'],
-  ['blanc', 'sang'],
-  ['blanc', 'pharmacie'],
-  ['blanc', 'encre'],
+  ['ivoire', 'nuit'],
+  ['ivoire', 'anthracite'],
+  ['ivoire', 'carte'],
+  ['ivoireDoux', 'nuit'],
+  ['ivoireDoux', 'anthracite'],
+  ['ivoireDoux', 'carte'],
+  ['or', 'nuit'],
+  ['or', 'anthracite'],
+  ['or', 'carte'],
+  ['sangClair', 'nuit'],
+  ['sangClair', 'anthracite'],
+  ['sangClair', 'carte'],
+  ['ivoire', 'bordeaux'],
+  ['ivoire', 'sang'],
+  ['nuit', 'or'],
+  ['nuit', 'flamme'],
 ];
 
 /** [élément, fond] : RGAA 3.3, 3:1 pour les composants d'interface (bordures de champs, focus). */
 export const PAIRES_NON_TEXTE: readonly (readonly [Couleur, Couleur])[] = [
-  ['focus', 'papier'],
-  ['focus', 'carte'],
-  ['focus', 'encre'],
-  ['encreDouce', 'carte'],
+  ['flamme', 'nuit'],
+  ['flamme', 'anthracite'],
+  ['flamme', 'carte'],
+  ['flamme', 'bordeaux'],
+  ['ivoireDoux', 'carte'],
+  ['ivoireDoux', 'anthracite'],
+  ['or', 'carte'],
 ];
 
 export function contraste(a: string, b: string): number {

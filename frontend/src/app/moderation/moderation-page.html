@@ -1,5 +1,7 @@
-<h1 tabindex="-1">{{ langue.t('titre.moderation') }}</h1>
-<p class="intro">{{ langue.t('moderation.intro') }}</p>
+<header class="carton">
+  <h1 tabindex="-1">{{ langue.t('titre.moderation') }}</h1>
+  <p class="intro">{{ langue.t('moderation.intro') }}</p>
+</header>
 
 @if (alerte(); as cle) {
   <div class="alerte" role="alert"><p>{{ langue.t(cle) }}</p></div>
@@ -12,7 +14,7 @@
 } @else if (file.hasValue()) {
   @let resultat = file.value();
   @if (resultat.contenu.length === 0) {
-    <p>{{ langue.t('moderation.aucune') }}</p>
+    <p class="vide">{{ langue.t('moderation.aucune') }}</p>
   } @else {
     <ul class="liste-nue file">
       @for (annonce of resultat.contenu; track annonce.id) {
@@ -50,5 +52,5 @@
     <app-pagination [page]="resultat.page + 1" [pages]="resultat.pages" />
   }
 } @else {
-  <p>{{ langue.t('app.chargement') }}</p>
+  <p class="chargement">{{ langue.t('app.chargement') }}</p>
 }

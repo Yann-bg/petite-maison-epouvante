@@ -1,4 +1,10 @@
-<h1 tabindex="-1">{{ langue.t('titre.proposer') }}</h1>
+<header class="carton">
+  <h1 tabindex="-1">{{ langue.t('titre.proposer') }}</h1>
+  @if (!creee()) {
+    <p class="intro">{{ langue.t('proposer.intro') }}</p>
+    <p class="aide">{{ langue.t('proposer.obligatoires') }}</p>
+  }
+</header>
 
 @if (creee(); as annonce) {
   <div class="succes" tabindex="-1" #confirmation>
@@ -11,9 +17,6 @@
     <button type="button" class="secondaire" (click)="recommencer()">{{ langue.t('proposer.autre') }}</button>
   </div>
 } @else {
-  <p class="intro">{{ langue.t('proposer.intro') }}</p>
-  <p class="aide">{{ langue.t('proposer.obligatoires') }}</p>
-
   @if (alerte() === 'session') {
     <div class="alerte" role="alert">
       <p>{{ langue.t('session.expiree') }}</p>
@@ -34,7 +37,7 @@
     </div>
   }
 
-  <form [formGroup]="formulaire" (submit)="envoyer($event)" novalidate>
+  <form class="panneau" [formGroup]="formulaire" (submit)="envoyer($event)" novalidate>
     <div class="champ">
       <label for="titre">{{ langue.t('proposer.titre') }} <span aria-hidden="true">*</span></label>
       <p class="aide" id="titre-aide">{{ langue.t('proposer.titreAide') }}</p>
@@ -111,6 +114,6 @@
       </div>
     }
 
-    <button type="submit" [disabled]="envoi()">{{ langue.t(envoi() ? 'proposer.envoi' : 'proposer.envoyer') }}</button>
+    <button type="submit" class="envoyer" [disabled]="envoi()">{{ langue.t(envoi() ? 'proposer.envoi' : 'proposer.envoyer') }}</button>
   </form>
 }
