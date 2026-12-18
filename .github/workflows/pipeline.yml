@@ -15,7 +15,8 @@
 # Mise en production en deux PR vers main (docs/01-processus/cicd.md) :
 #   1. dev → main : étapes ① et ②, puis la CI pousse deploiement/<commit> et donne le lien de la PR 2 ;
 #   2. deploiement/<commit> → main : ne change que k8s/app/pme/images/ ; « Vérification du déploiement »
-#      contrôle les signatures. Une fois fusionnée, Argo CD déploie. Aucune image n'est reconstruite.
+#      contrôle les signatures, et que le code des images est déjà dans main (PR 1 fusionnée avant).
+#      Une fois fusionnée, Argo CD déploie. Aucune image n'est reconstruite.
 #
 # Microservices : sur une pull request, la CI d'un service ne tourne que si son dossier a changé.
 # Les services ne partagent aucun code ; leurs seuls points communs relancent tout :
@@ -224,9 +225,11 @@ jobs:
       composant: ${{ matrix.composant }}
       tag: ${{ needs.detection.outputs.tag }}
 
-  # Branche deploiement/<commit> : part du commit de tête de la PR et ne change que k8s/app/pme/images/.
+  # Branche deploiement/<commit> : part de main et ne change que k8s/app/pme/images/. Partir de main, et
+  # non du commit de tête de la PR : le fichier des images y contient déjà les empreintes du déploiement
+  # précédent, donc jamais de conflit, et dev n'a pas à reprendre main après chaque mise en production.
   # Une PR créée avec le GITHUB_TOKEN ne déclencherait aucun workflow : la CI donne donc le lien, et une
-  # personne ouvre la PR 2 après avoir fusionné la PR 1.
+  # personne ouvre la PR 2 après avoir fusionné la PR 1 (ordre contrôlé par « Vérification du déploiement »).
   deploiement:
     name: Branche de déploiement
     needs: [detection, images]
@@ -241,7 +244,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: main
 
       - uses: actions/download-artifact@v7
         with:
@@ -281,7 +284,7 @@ jobs:
             echo
             echo "1. Fusionner cette PR (le code) ;"
             echo "2. ouvrir la PR de déploiement : [$branche → main]($lien) ;"
-            echo "3. après sa fusion, Argo CD déploie ; ramener ensuite main dans dev."
+            echo "3. après sa fusion, Argo CD déploie."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=PR de déploiement::Après la fusion de cette PR, ouvrir : $lien"
 
@@ -314,6 +317,25 @@ jobs:
             echo "$autres"
             exit 1
           fi
+
+      # Le tag d'une image est le commit dont elle est construite : ce commit doit déjà être dans main.
+      # Sinon la PR 1 (le code) n'est pas fusionnée, ou l'a été par Squash ou Rebase, qui réécrivent ses
+      # commits : on déploierait des images dont le code n'est pas dans main.
+      - name: Code des images déjà dans main
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/app/pme > app.yaml
+          tags=$(grep -oE 'image: *ghcr\.io/yann-bg/petite-maison-epouvante/[a-z]+:[0-9a-f]{7}@' app.yaml \
+            | sed -E 's/.*:([0-9a-f]{7})@$/\1/' | sort -u || true)
+          for tag in $tags; do
+            if ! commit=$(git rev-parse --verify --quiet "$tag^{commit}") \
+              || ! git merge-base --is-ancestor "$commit" "origin/$BASE"; then
+              echo "::error::Images construites depuis $tag, absent de $BASE : fusionner d'abord la PR $tag vers $BASE, par commit de fusion"
+              exit 1
+            fi
+            echo "$tag : dans $BASE"
+          done
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4 (commit épinglé : une étiquette peut être déplacée)
         with:

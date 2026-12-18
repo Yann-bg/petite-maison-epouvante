@@ -20,12 +20,12 @@
 
 ## Mise en production en deux pull requests
 
-*Écrite et contrôlée en local (actionlint, rendu Kustomize, mise à jour des empreintes, politiques Kyverno). La première exécution réelle aura lieu sur la prochaine PR `dev` → `main` : ce paragraphe sera alors complété par ce qui a été constaté.*
+*En service depuis le 18/12/2026 : images `b1f8c05`, puis `a9af71a`, publiées, déployées par une PR de déploiement et admises par `images-signees` en refus ([rapport](../../k8s/resultats/verification-20261218-143321.txt)).*
 
 | PR | Contenu | Ce que fait la CI |
 |---|---|---|
-| 1. `dev` → `main` | Le code | Étape 1 complète, puis étape 2 ([`images.yml`](../../.github/workflows/images.yml), un job par composant modifié) : construction sans cache, Trivy, SBOM, publication sur GHCR sous `<composant>:<7 caractères du commit>`, signature. Le job « Branche de déploiement » pousse ensuite `deploiement/<commit>`, qui ne change que [`k8s/app/pme/images/kustomization.yaml`](../../k8s/app/pme/images/kustomization.yaml) (tag et empreinte `sha256`, écrits par `kustomize edit set image`), et affiche le lien de la PR 2 dans le résumé du run |
-| 2. `deploiement/<commit>` → `main` | Les empreintes | Étape 1 (aucun service reconstruit : seul `k8s/` change ; « Manifestes Kubernetes » valide le rendu), puis « Vérification du déploiement » (fichier unique modifié, signatures et SBOM vérifiés). Une fois fusionnée, Argo CD déploie |
+| 1. `dev` → `main` | Le code | Étape 1 complète, puis étape 2 ([`images.yml`](../../.github/workflows/images.yml), un job par composant modifié) : construction sans cache, Trivy, SBOM, publication sur GHCR sous `<composant>:<7 caractères du commit>`, signature. Le job « Branche de déploiement » pousse ensuite `deploiement/<commit>`, partie de `main`, qui ne change que [`k8s/app/pme/images/kustomization.yaml`](../../k8s/app/pme/images/kustomization.yaml) (tag et empreinte `sha256`, écrits par `kustomize edit set image`), et affiche le lien de la PR 2 dans le résumé du run |
+| 2. `deploiement/<commit>` → `main` | Les empreintes | Étape 1 (aucun service reconstruit : seul `k8s/` change ; « Manifestes Kubernetes » valide le rendu), puis « Vérification du déploiement » (fichier unique modifié, code des images déjà dans `main`, signatures et SBOM vérifiés). Une fois fusionnée, Argo CD déploie |
 
 Pourquoi ce découpage :
 
@@ -36,6 +36,8 @@ Pourquoi ce découpage :
 Points de conception :
 
 - **Lien plutôt que PR automatique.** Une PR créée avec le `GITHUB_TOKEN` ne déclenche aucun workflow : Verdict ne tournerait jamais et la PR resterait bloquée. La PR 2 est donc ouverte par une personne, à partir du lien.
+- **Branche de déploiement partie de `main`**, et non du commit de tête de la PR 1 : le fichier des images y contient déjà les empreintes du déploiement précédent. Pas de conflit, et `dev` n'a pas à reprendre `main` après chaque mise en production : `dev` ne modifie jamais ce fichier, donc la fusion de `dev` dans `main` garde la version de `main`. Corrigé le 18/12/2026, après un conflit entre `deploiement/d9b0a54`, partie de `dev`, et `main`.
+- **Ordre des deux PR contrôlé.** Le tag d'une image est le commit dont elle est construite : « Vérification du déploiement » exige que ce commit soit dans `main`. Une PR 2 fusionnée avant la PR 1, ou après une PR 1 fusionnée par *Squash* ou *Rebase* (qui réécrivent ses commits), déploierait des images dont le code n'est pas dans `main` : elle est refusée. Vérifié en local : tag présent dans `main` accepté, commit hors de `main` et tag inconnu refusés.
 - **Tag = commit de tête de la PR** (`pull_request.head.sha`), et non `GITHUB_SHA`, qui désigne sur une PR un commit de fusion temporaire.
 - **Image désignée par son empreinte.** Le manifeste fixe l'empreinte en plus du tag : un tag peut être réécrit, pas une empreinte. Cosign signe l'empreinte, sans clé : Sigstore émet un certificat pour l'identité OIDC de `images.yml`, et c'est cette identité que vérifient la CI et Kyverno. La politique `images-signees` est en refus depuis le 18/12/2026 : un pod dont l'image du projet n'est pas signée par ce workflow n'est pas admis ([k8s/README.md](../../k8s/README.md), contrôle B6).
 - **Scan de l'image.** Même règle que pour les dépendances : une vulnérabilité HIGH ou CRITICAL corrigible bloque la publication. Une vulnérabilité sans correctif reste au rapport (archivé 90 jours) et au [plan de remédiation](../03-securite/plan-remediation.md).
@@ -47,9 +49,7 @@ Actions manuelles :
 
 - passer chaque paquet GHCR en **public** après sa première publication (GHCR crée les paquets privés, même pour un dépôt public) ;
 - si un paquet existait avant le premier passage de `images.yml` (créé à la main ou par un autre dépôt), lui donner l'accès en écriture pour ce dépôt : *Package settings*, *Manage Actions access*, rôle *Write*. Piste à vérifier si GHCR répond `denied` à la publication, après l'envoi des couches : constaté une fois pour `troc` le 17/12/2026, passé au run suivant le 18/12 sans changement de notre côté, cause non établie ;
-- ramener `main` dans `dev` (PR `main` → `dev`) après chaque PR de déploiement, **avant** de pousser dans `dev` : sinon la branche `deploiement/<tag>` suivante part d'un fichier d'images vide, alors que `main` contient les empreintes précédentes, et entre en conflit avec `main` (constaté le 18/12/2026 pour `deploiement/d9b0a54`) ;
-- ouvrir la PR 2 **après** la fusion de la PR 1 : avant, sa comparaison avec `main` contiendrait aussi tout le code.
-- fusionner la PR 1 par **Create a merge commit**, jamais par *Squash* ni *Rebase* : la branche `deploiement/<tag>` part du commit de tête de la PR 1, et le contrôle compare avec `origin/main...HEAD` (depuis l'ancêtre commun). Après un *Squash*, ce commit ne serait pas dans `main` : la PR 2 montrerait tout le code et serait refusée.
+- fusionner la PR 1 par **Create a merge commit**, puis seulement ouvrir la PR 2 : dans l'autre ordre, ou après un *Squash* ou un *Rebase*, la PR 2 est refusée (voir « Ordre des deux PR contrôlé »).
 
 ## Une CI par service (microservices)
 
