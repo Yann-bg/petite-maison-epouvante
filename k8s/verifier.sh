@@ -85,7 +85,8 @@ spec:
       resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 32Mi } }
 YAML
 }
-IMAGE_OK=ghcr.io/yann-bg/petite-maison-epouvante/troc:0.1.0
+# Image déployée par la CI (GHCR, signée, désignée par son empreinte) : seule une image signée est admise
+IMAGE_OK=$(kubectl -n "$NS" get deploy troc -o jsonpath='{.spec.template.spec.containers[0].image}')
 sortie=$(pod essai-conforme "$IMAGE_OK" true true | kubectl apply --dry-run=server -f - 2>&1)
 verdict "B1 pod conforme accepté" "$(grep -q created <<<"$sortie" && echo 1)" "$sortie"
 sortie=$(pod essai-root "$IMAGE_OK" false true | kubectl apply --dry-run=server -f - 2>&1)
@@ -96,6 +97,11 @@ sortie=$(pod essai-ecriture "$IMAGE_OK" true false | kubectl apply --dry-run=ser
 verdict "B4 racine modifiable refusée" "$(grep -q 'lecture seule' <<<"$sortie" && echo 1)" "$(grep -o 'conteneurs-durcis' <<<"$sortie" | head -1)"
 sortie=$(kubectl -n "$NS" create deployment essai-sans-sonde --image="$IMAGE_OK" --dry-run=server 2>&1)
 verdict "B5 Deployment sans sonde refusé" "$(grep -q 'sondes-obligatoires' <<<"$sortie" && echo 1)" "$(grep -o 'readinessProbe et livenessProbe' <<<"$sortie" | head -1)"
+# Image du projet présente sur GHCR mais non signée : l'artefact de signature Cosign de troc lui-même
+# (tag sha256-<empreinte>), poussé par la CI à côté de l'image, et jamais signé.
+NON_SIGNEE="${IMAGE_OK%%:*}:sha256-${IMAGE_OK##*@sha256:}"
+sortie=$(pod essai-non-signee "$NON_SIGNEE" true true | kubectl apply --dry-run=server -f - 2>&1)
+verdict "B6 image non signée refusée" "$(grep -q 'doit être signée' <<<"$sortie" && echo 1)" "$(grep -o 'Policy images-signees failed' <<<"$sortie" | head -1)"
 
 # --- C. Ingress ------------------------------------------------------------------------------------------------
 journal ""
@@ -188,7 +194,7 @@ reponse=$(https -w ' %{http_code}' -X POST https://epouvante.local/api/troc/anno
 verdict "D5 annonce publiée (US-02, US-03)" "$(grep -q '"statut":"PUBLIEE".* 201$' <<<"$reponse" && echo 1)" "$reponse"
 debut=$(date +%s); recue=0
 while [[ $(( $(date +%s) - debut )) -lt 30 ]]; do
-  if https https://epouvante.local/api/notifications -H "Authorization: Bearer $JA" | grep -q "$titre"; then recue=1; break; fi
+  if grep -q "$titre" <<<"$(https https://epouvante.local/api/notifications -H "Authorization: Bearer $JA")"; then recue=1; break; fi
   sleep 1
 done
 verdict "D6 notification reçue (US-06) : troc → Kafka (TLS, SCRAM) → notification" "$recue" "délai mesuré ≤ $(( $(date +%s) - debut )) s"
