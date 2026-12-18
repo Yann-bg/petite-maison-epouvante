@@ -1,0 +1,110 @@
+# =============================================================================
+# Service notification. Valeurs par défaut pour le poste de développement ;
+# en cluster, chaque valeur sensible ou propre à l'environnement vient d'une
+# variable d'environnement (ConfigMap / Secret Kubernetes), jamais du dépôt.
+# =============================================================================
+spring:
+  application:
+    name: notification
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # --- PostgreSQL (base dédiée au service), schéma géré par Flyway -----------
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5433/notification}
+    username: ${NOTIFICATION_DB_UTILISATEUR:notification}
+    password: ${NOTIFICATION_DB_MOT_DE_PASSE:}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    locations: classpath:db/migration
+
+  # --- Kafka : consommateur idempotent (ADR 003, ADR 004) --------------------
+  # En cluster : SASL_SSL + SCRAM-SHA-512, identifiants du KafkaUser « notification »
+  # (lecture de annonce.publiee pour le groupe notification, écriture dans annonce.publiee.dlt).
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVEURS:localhost:9092}
+    consumer:
+      group-id: notification
+      # Groupe nouveau (premier déploiement, offsets expirés) : lecture depuis le début du topic, pas
+      # depuis la fin. Avec la rétention de 7 jours et l'idempotence, aucune notification n'est perdue.
+      auto-offset-reset: earliest
+      enable-auto-commit: false # l'offset est validé par Spring après le traitement, jamais avant
+      properties:
+        # Le traitement d'un message doit tenir dans ce délai, attente entre deux essais comprise (30 s au plus)
+        max.poll.interval.ms: 300000
+        allow.auto.create.topics: false # un topic absent n'est jamais créé par erreur (1 partition, sans réplique)
+    listener:
+      ack-mode: record # validation de l'offset après chaque message traité : relecture minimale après un arrêt
+      concurrency: 3 # un fil par partition du topic (3 partitions)
+      missing-topics-fatal: false # le service démarre même si Strimzi n'a pas encore créé le topic
+    producer:
+      # Producteur du topic de rebut uniquement : même fiabilité que le troc
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+    admin:
+      auto-create: false # topics déclarés par Strimzi (KafkaTopic), jamais par le service
+
+  # --- Jetons Keycloak (resource server) --------------------------------------
+  # Même principe que le service troc : clés publiques lues sur l'adresse interne de Keycloak,
+  # émetteur attendu = adresse publique inscrite dans le claim « iss ».
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_EMETTEUR:http://localhost:8180/realms/epouvante}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/epouvante/protocol/openid-connect/certs}
+          audiences: notification # un jeton émis pour un autre service est refusé
+          jws-algorithms: RS256
+
+server:
+  port: 8080
+  shutdown: graceful # termine les requêtes et le message en cours avant l'arrêt du pod
+  forward-headers-strategy: framework
+
+# --- Observabilité ------------------------------------------------------------
+management:
+  server:
+    port: 8081 # sondes et métriques sur un port distinct, jamais exposé par l'Ingress
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: notification
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  otlp:
+    metrics:
+      export:
+        enabled: false # métriques collectées par Prometheus ; OTLP sert aux traces
+  tracing:
+    sampling:
+      probability: ${TRACES_ECHANTILLONNAGE:1.0}
+
+# --- Règles du service --------------------------------------------------------
+notification:
+  evenements:
+    # Identifiants d'événements déjà traités : conservés bien au-delà de la rétention Kafka (7 jours),
+    # au-delà de laquelle un message ne peut plus être relu.
+    retention: 30d
+    purge: "0 30 3 * * *" # chaque nuit à 3 h 30
+  consommation:
+    # Erreur passagère (base indisponible) : nouvel essai sans limite, délai doublé de 1 s jusqu'à 30 s.
+    # Le message n'est jamais sauté : il reste en tête de sa partition jusqu'au retour de la base.
+    delai-initial: 1s
+    delai-max: 30s

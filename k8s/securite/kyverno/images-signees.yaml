@@ -1,0 +1,39 @@
+# Les images du projet doivent être signées par la CI du dépôt (Cosign, signature sans clé : certificat
+# Sigstore émis pour le workflow .github/workflows/images.yml de Yann-bg/petite-maison-epouvante).
+# En mode Audit jusqu'à la première mise en production : les images de la base sont encore construites
+# en local (k8s/minikube.sh), donc non signées. Les écarts sont consignés dans les rapports de politique
+# (kubectl get policyreports -n epouvante), sans bloquer. Passage en Deny une fois les quatre images
+# publiées et signées par .github/workflows/images.yml, et la vérification constatée sur le cluster.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: images-signees
+  annotations:
+    policies.kyverno.io/title: Images signées par la CI
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 15
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: epouvante }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: ghcr.io/yann-bg/petite-maison-epouvante/*
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: ^https://github\.com/Yann-bg/petite-maison-epouvante/\.github/workflows/images\.yml@.+$
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.ci])).all(e, e > 0)
+      message: L'image doit être signée par un workflow GitHub Actions du dépôt.

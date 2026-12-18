@@ -1,0 +1,26 @@
+# Application (variante Minikube) : Kafka, bases, Keycloak, services, interface, Ingress (vague 3 : politiques déjà actives)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: epouvante
+  namespace: argocd
+  labels:
+    epouvante.fr/source: depot # révision réglée par l'Application racine (racine.yaml)
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: epouvante
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: epouvante
+  source:
+    repoURL: https://github.com/Yann-bg/petite-maison-epouvante.git
+    targetRevision: main
+    path: k8s/app/pme
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]
+    retry:
+      limit: 10
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

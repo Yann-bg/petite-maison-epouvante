@@ -1,6 +1,10 @@
 # Qualité du code avec SonarQube Cloud (indicateur I1) : analyse de tout le dépôt,
 # couverture des tests, puis attente du verdict de la Quality Gate (bloquante).
 #
+# Les tests ne sont PAS relancés ici : la couverture et les classes compilées viennent des CI de
+# service (artefacts sonar-<service>). Un service sans artefact (non modifié par la PR) est seulement
+# compilé : Sonar a besoin de ses classes, et il n'a pas de nouveau code dont mesurer la couverture.
+#
 # Configuration :
 #   - sonar-project.properties (racine)
 #   - secret GitHub   SONAR_TOKEN        (jeton SonarQube Cloud)
@@ -10,6 +14,11 @@ name: Qualité (Sonar)
 
 on:
   workflow_call:
+    inputs:
+      artefacts-java:
+        description: Au moins une CI de service Java a produit ses artefacts sonar-<service>
+        type: boolean
+        default: false
     secrets:
       SONAR_TOKEN:
         required: false
@@ -62,14 +71,46 @@ jobs:
         with:
           repertoire: ${{ steps.composants.outputs.repertoire }}
 
-      - name: "Services Java : tests et couverture"
+      - name: Récupérer couverture et classes des CI de service
+        if: steps.composants.outputs.java == 'true' && inputs.artefacts-java
+        uses: actions/download-artifact@v7
+        with:
+          pattern: sonar-*
+          path: artefacts
+
+      # Chaque artefact est repéré par son fichier composant-sonar.txt, pas par son dossier :
+      # download-artifact range les artefacts dans artefacts/<nom>/, SAUF quand un seul correspond
+      # au motif (PR qui ne modifie qu'un service) : il est alors décompressé directement dans artefacts/.
+      # Sans ce marqueur, la couverture était ignorée dans ce cas et la Quality Gate mesurait 0 %.
+      - name: "Modules Java : reprendre les artefacts, compiler les autres"
         if: steps.composants.outputs.java == 'true'
+        env:
+          ARTEFACTS_ATTENDUS: ${{ inputs.artefacts-java }}
         run: |
-          for pom in services/*/pom.xml; do
+          declare -A racine
+          while IFS= read -r marqueur; do
+            nom=$(tr -cd 'a-z0-9-' < "$marqueur")
+            racine[$nom]=$(dirname "$marqueur")
+          done < <(find artefacts -name composant-sonar.txt 2>/dev/null)
+          if [ "$ARTEFACTS_ATTENDUS" = "true" ] && [ "${#racine[@]}" -eq 0 ]; then
+            echo "::error::Artefacts sonar-* attendus mais aucun composant-sonar.txt trouvé : la couverture serait perdue."
+            exit 1
+          fi
+          for pom in services/*/pom.xml keycloak/pom.xml; do
+            [ -f "$pom" ] || continue
             dossier=$(dirname "$pom")
-            echo "::group::$dossier"
-            (cd "$dossier" && ./mvnw -B verify)
-            echo "::endgroup::"
+            service=$(basename "$dossier")
+            if [ -n "${racine[$service]:-}" ]; then
+              mkdir -p "$dossier/target"
+              cp -r "${racine[$service]}/." "$dossier/target/"
+              test -f "$dossier/target/site/jacoco/jacoco.xml" \
+                || { echo "::error::$service : jacoco.xml absent de l'artefact"; exit 1; }
+              echo "$service : couverture et classes reprises de « CI $service »"
+            else
+              echo "::group::$service : non modifié, compilation seule"
+              (cd "$dossier" && ./mvnw -B -q test-compile)
+              echo "::endgroup::"
+            fi
           done
 
       - if: steps.composants.outputs.frontend == 'true'
@@ -90,7 +131,7 @@ jobs:
 
       - name: Analyse et Quality Gate
         if: steps.config.outputs.active == 'true'
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1 (commit épinglé)
         with:
           args: >
             -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}

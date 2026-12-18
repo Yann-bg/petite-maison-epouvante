@@ -1,0 +1,29 @@
+# Opérateur CloudNativePG 1.31 : bases PostgreSQL (valeurs/cloudnative-pg.yaml)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+  labels:
+    epouvante.fr/source: chart # révision réglée par l'Application racine (racine.yaml)
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: plateforme
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  sources:
+    - repoURL: https://cloudnative-pg.github.io/charts
+      chart: cloudnative-pg
+      targetRevision: 0.30.0
+      helm:
+        releaseName: cloudnative-pg
+        valueFiles: [$valeurs/k8s/argocd/valeurs/cloudnative-pg.yaml]
+    - repoURL: https://github.com/Yann-bg/petite-maison-epouvante.git
+      targetRevision: main
+      ref: valeurs
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

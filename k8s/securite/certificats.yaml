@@ -1,0 +1,41 @@
+# =============================================================================
+# Chaîne de certificats du cluster (cert-manager), sans dépendance à Internet :
+#   1. émetteur autosigné, qui ne sert qu'à créer l'autorité ;
+#   2. autorité locale « epouvante-ac » (ECDSA P-256, 10 ans), clé dans le namespace de cert-manager ;
+#   3. émetteur « epouvante-ac », utilisé par l'Ingress (annotation cert-manager.io/cluster-issuer).
+# cert-manager renouvelle le certificat de l'Ingress aux deux tiers de sa durée de vie (90 jours).
+# En production : émetteur ACME (Let's Encrypt) à la place de 1 et 2, sans changer l'Ingress.
+# Pour que le navigateur du poste fasse confiance au site : importer le certificat de l'autorité
+# (commande dans k8s/README.md).
+# =============================================================================
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: autosigne
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: epouvante-ac
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: Autorité locale La Petite Maison de l'Épouvante
+  secretName: epouvante-ac
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: autosigne
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: epouvante-ac
+spec:
+  ca:
+    secretName: epouvante-ac

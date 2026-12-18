@@ -1,0 +1,20 @@
+# Couche sécurité, appliquée avant l'application (Argo CD, vague 2) :
+# autorité de certification, middlewares de l'Ingress, NetworkPolicies, politiques d'admission Kyverno.
+# Le namespace (namespace.yaml, Pod Security Admission) est appliqué plus tôt par l'Application racine
+# (k8s/argocd/kustomization.yaml) : les opérateurs en ont besoin dès la vague 1.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: petite-maison-epouvante
+    includeSelectors: false
+
+resources:
+  - certificats.yaml
+  - traefik.yaml
+  - reseau.yaml
+  - kyverno/conteneurs-durcis.yaml
+  - kyverno/images-autorisees.yaml
+  - kyverno/sondes-obligatoires.yaml
+  - kyverno/images-signees.yaml

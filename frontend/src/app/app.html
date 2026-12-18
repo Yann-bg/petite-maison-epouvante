@@ -1,0 +1,48 @@
+<a class="evitement" href="#contenu">{{ t('app.evitement') }}</a>
+
+<header class="bandeau">
+  <a class="marque" routerLink="/">
+    <span class="marque-nom">{{ t('app.nom') }}</span>
+    <span class="marque-sous">{{ t('app.troc') }}</span>
+  </a>
+
+  <nav class="navigation" [attr.aria-label]="t('app.navigation')">
+    <ul>
+      <li><a routerLink="/annonces" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ t('nav.annonces') }}</a></li>
+      @if (session.connecte()) {
+        <li><a routerLink="/proposer" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ t('nav.proposer') }}</a></li>
+        <li><a routerLink="/centres-interet" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ t('nav.centres') }}</a></li>
+        <li>
+          <a routerLink="/notifications" routerLinkActive="actif" ariaCurrentWhenActive="page">
+            {{ t('nav.notifications') }}
+            @if (compteur.nonLues() > 0) {
+              <span class="pastille" aria-hidden="true">{{ compteur.nonLues() }}</span>
+              <span class="visuellement-cache">{{ t('nav.nonLues', { nombre: compteur.nonLues() }) }}</span>
+            }
+          </a>
+        </li>
+      }
+      @if (session.estModerateur()) {
+        <li><a routerLink="/moderation" routerLinkActive="actif" ariaCurrentWhenActive="page">{{ t('nav.moderation') }}</a></li>
+      }
+    </ul>
+  </nav>
+
+  <div class="outils">
+    <button type="button" class="langue" [attr.lang]="t('langue.autreCode')" (click)="changerLangue()">{{ t('langue.autre') }}</button>
+    @if (session.connecte()) {
+      @if (session.pseudonyme(); as pseudonyme) {
+        <span class="identite">{{ t('session.connecte', { pseudonyme }) }}</span>
+      }
+      <button type="button" class="secondaire" (click)="session.deconnecter()">{{ t('session.deconnexion') }}</button>
+    } @else {
+      <button type="button" class="connexion" (click)="session.connecter()">{{ t('session.connexion') }}</button>
+    }
+  </div>
+</header>
+
+<main id="contenu" tabindex="-1">
+  <router-outlet />
+</main>
+
+<p class="visuellement-cache" aria-live="polite">{{ annonceur.message() }}</p>

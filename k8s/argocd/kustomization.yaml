@@ -1,0 +1,16 @@
+# Contenu de l'Application racine (racine.yaml) : namespace et projets, puis une Application par composant.
+# Vagues : 0 namespace et projets ; 1 opérateurs et Ingress ; 2 sécurité ; 3 application.
+# Le namespace epouvante est créé ici, avant les opérateurs : Strimzi (vague 1) y crée les droits
+# de son opérateur. Il reste décrit dans k8s/securite/ avec les autres mesures de sécurité.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../securite/namespace.yaml
+  - projets.yaml
+  - applications/traefik.yaml
+  - applications/cert-manager.yaml
+  - applications/strimzi.yaml
+  - applications/cloudnative-pg.yaml
+  - applications/kyverno.yaml
+  - applications/securite.yaml
+  - applications/epouvante.yaml

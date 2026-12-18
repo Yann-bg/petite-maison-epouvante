@@ -1,0 +1,7 @@
+# Images déployées : tag de commit et empreinte de chaque composant publié sur GHCR.
+# Fichier écrit par la CI (job « Branche de déploiement » de .github/workflows/pipeline.yml), jamais à la main :
+# une PR de déploiement ne change que lui, et « Vérification du déploiement » contrôle les signatures.
+# Un composant absent de la liste garde l'image de la base (construite et chargée par k8s/minikube.sh).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images: []

@@ -1,0 +1,50 @@
+Vérification du déploiement — 2026-12-17 11:53:33 — contexte pme
+
+A. Pods du namespace epouvante
+  PASS  A1 pods prêts — 11 pods en service 
+  PASS  A2 conteneurs durcis — 19 conteneurs : non root, racine en lecture seule, aucune capacité 
+  PASS  A3 HPA alimentés en métriques — frontend=5% notification=11% troc=8% 
+
+B. Contrôles d'admission (requêtes simulées : --dry-run=server)
+  PASS  B1 pod conforme accepté — pod/essai-conforme created (server dry run)
+  PASS  B2 pod root refusé — violates PodSecurity "restricted
+  PASS  B3 image d'un registre non autorisé refusée — Image non autorisée : docker.io/library/nginx:1.29
+  PASS  B4 racine modifiable refusée — conteneurs-durcis
+  PASS  B5 Deployment sans sonde refusé — readinessProbe et livenessProbe
+
+C. Point d'entrée (Traefik) et TLS
+  PASS  C1 HTTP redirigé vers HTTPS — HTTP/1.1 301 Moved Permanently Location: https://epouvante.local/ 
+  PASS  C2 TLS 1.2 refusé — connexion TLS 1.2 impossible
+  PASS  C3 certificat de l'autorité du cluster, TLS 1.3 — issuer=CN=Autorité locale La Petite Maison de l'Épouvante X509v3 Subject Alternative Name: critical     DNS:epouvante.local, DNS:auth.epouvante.local 
+  PASS  C4 HSTS — Strict-Transport-Security: max-age=31536000; includeSubDomains
+  PASS  C5 CSP à nonce de l'interface — en-tête Content-Security-Policy présent
+  PASS  C6 /api/troc public (US-01) — GET /api/troc/annonces : 200
+  PASS  C7 /api/notifications sans jeton refusé — GET /api/notifications : 401
+  PASS  C8 émetteur public de Keycloak — https://auth.epouvante.local/realms/epouvante
+  PASS  C9 console d'administration non exposée — GET /admin : 404
+  PASS  C10 limitation de débit — 400 requêtes, 50 en parallèle, depuis une même adresse : 196 × 200, 204 × 429
+
+D. Parcours complet par HTTPS : connexion, centres d'intérêt, annonce, notification
+  PASS  D1 realm importé par keycloak-config-cli — Job keycloak-import-realm : succeeded=1
+  PASS  D2 comptes de test créés (API d'administration) — alice-1797504851 : 201, bruno-1797504851 : 201
+  PASS  D3 connexion code + PKCE par HTTPS — jetons obtenus ; audiences : ['notification', 'troc']
+  PASS  D4 centres d'intérêt enregistrés (US-05) — PUT centres-interet : 200
+  PASS  D5 annonce publiée (US-02, US-03) — {"id":"8e78d80f-ae7e-4707-84ed-eaca524f469b","statut":"PUBLIEE"} 201
+  PASS  D6 notification reçue (US-06) : troc → Kafka (TLS, SCRAM) → notification — délai mesuré ≤ 3 s
+  PASS  D7 retard du groupe notification mesuré (Extra Metrics) — kafka_consumergroup_lag_sum = 0.0, offsets validés = 1.0
+
+E. Flux réseau (connexion TCP depuis un pod, délai 3 s)
+  PASS  E1 troc → sa base — troc-db-rw:5432 joignable
+  PASS  E2 troc → base de notification — notification-db-rw:5432 bloqué
+  PASS  E3 troc → Kafka — evenements-kafka-bootstrap:9093 joignable
+  PASS  E4 troc → Keycloak (JWKS) — keycloak:8080 joignable
+  PASS  E5 troc → Internet — 1.1.1.1:443 bloqué
+  PASS  E6 interface → base du troc — troc-db-rw:5432 bloqué
+  PASS  E7 interface → Kafka — evenements-kafka-bootstrap:9093 bloqué
+  PASS  E8 interface → Keycloak — keycloak:8080 bloqué
+  PASS  E9 notification → base du troc — troc-db-rw:5432 bloqué
+
+F. Dérive de configuration du realm corrigée par le Job d'import
+  PASS  F1 modification faite hors du dépôt annulée — accessTokenLifespan : 3600 après modification, 300 après l'import
+
+Résultat : 35 PASS, 0 FAIL — rapport : /c/Users/2658149/Documents/Projet/petite-maison-epouvante/k8s/resultats/verification-20261217-115326.txt

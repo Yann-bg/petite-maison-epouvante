@@ -1,0 +1,7 @@
+# Le namespace des ressources de test porte les mêmes labels que dans le cluster
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+namespaceSelector:
+  - name: epouvante
+    labels:
+      kubernetes.io/metadata.name: epouvante

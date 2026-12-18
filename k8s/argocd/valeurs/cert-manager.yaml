@@ -1,0 +1,20 @@
+# cert-manager 1.21 : émission et renouvellement des certificats (k8s/securite/certificats.yaml).
+# Élection du leader dans le namespace de cert-manager (par défaut : kube-system). Le projet Argo CD
+# « plateforme » n'autorise pas kube-system : le premier déploiement par Argo CD a été refusé pour cette raison.
+global:
+  leaderElection:
+    namespace: cert-manager
+crds:
+  enabled: true
+  keep: true # supprimer le chart ne supprime pas les certificats
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }

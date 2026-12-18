@@ -1,0 +1,60 @@
+form {
+  max-width: 40rem;
+}
+
+.champ {
+  margin: 0 0 1.5rem;
+}
+
+.champ .aide {
+  margin: 0 0 0.35rem;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+}
+
+legend {
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.radio input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--sang);
+  margin: 0;
+}
+
+.radio label {
+  margin: 0;
+  font-weight: 400;
+}
+
+#resume-erreurs {
+  margin-bottom: 1.5rem;
+}
+
+#resume-erreurs h2 {
+  font-size: 1.1rem;
+}
+
+.succes:focus,
+#resume-erreurs:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

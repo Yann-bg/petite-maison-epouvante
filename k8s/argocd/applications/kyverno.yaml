@@ -1,0 +1,29 @@
+# Kyverno 1.20 : politiques d'admission (valeurs/kyverno.yaml)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+  labels:
+    epouvante.fr/source: chart # révision réglée par l'Application racine (racine.yaml)
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: plateforme
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  sources:
+    - repoURL: https://kyverno.github.io/kyverno/
+      chart: kyverno
+      targetRevision: 3.10.0
+      helm:
+        releaseName: kyverno
+        valueFiles: [$valeurs/k8s/argocd/valeurs/kyverno.yaml]
+    - repoURL: https://github.com/Yann-bg/petite-maison-epouvante.git
+      targetRevision: main
+      ref: valeurs
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

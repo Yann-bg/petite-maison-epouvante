@@ -1,0 +1,30 @@
+# Application « La Petite Maison de l'Épouvante » : base commune à tous les environnements.
+# Les variantes (k8s/app/pme pour Minikube) ne modifient que la taille : réplicas, ressources.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: epouvante
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: petite-maison-epouvante
+    includeSelectors: false
+
+resources:
+  - kafka.yaml
+  - bases-de-donnees.yaml
+  - keycloak.yaml
+  - troc.yaml
+  - notification.yaml
+  - frontend.yaml
+  - ingress.yaml
+
+# Sources uniques hors de k8s/ : le realm et les réglages de son import sont ceux que testent
+# FichierRealmTest, RealmEpouvanteIT et ImportIdempotentIT. Lecture hors du dossier autorisée par
+# --load-restrictor LoadRestrictionsNone (option de build Kustomize d'Argo CD, k8s/argocd/valeurs/argocd.yaml).
+configMapGenerator:
+  - name: keycloak-realm
+    files:
+      - ../../../keycloak/realm/epouvante-realm.json
+  - name: keycloak-config-cli
+    envs:
+      - ../../../keycloak/config-cli.properties

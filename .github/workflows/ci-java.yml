@@ -1,14 +1,20 @@
 # CI d'un service Spring Boot : compilation, tests unitaires, d'intégration (Testcontainers)
 # et d'acceptation, couverture JaCoCo. Réutilisable : le service est passé en paramètre.
+# Sert aussi aux tests du realm Keycloak (keycloak/) : module de tests seul, sans couverture à publier.
 name: CI service Java
 
 on:
   workflow_call:
     inputs:
       service:
-        description: Nom du dossier dans services/ (troc, notification)
+        description: Nom du composant (troc, notification, keycloak), repris dans les noms d'artefacts
         required: true
         type: string
+      repertoire:
+        description: Dossier du module Maven, si ce n'est pas services/<service> (ex. keycloak)
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       service:
@@ -25,28 +31,63 @@ jobs:
     name: Build et tests (${{ inputs.service }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      REPERTOIRE: ${{ inputs.repertoire || format('services/{0}', inputs.service) }}
     defaults:
       run:
-        working-directory: services/${{ inputs.service }}
+        working-directory: ${{ env.REPERTOIRE }}
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/preparer-java
         with:
-          repertoire: services/${{ inputs.service }}
+          repertoire: ${{ env.REPERTOIRE }}
+
+      # Images Docker des tests téléchargées avant Maven, avec nouvel essai (coupures réseau)
+      - uses: ./.github/actions/images-testcontainers
+        with:
+          repertoire: ${{ env.REPERTOIRE }}
 
       # verify : tests unitaires (Surefire) + intégration/acceptation (Failsafe) + JaCoCo.
       # Docker est disponible sur ubuntu-latest pour Testcontainers.
+      # Ryuk (conteneur de nettoyage de Testcontainers) est inutile sur un runner détruit après le job,
+      # et son image serait un téléchargement de plus exposé aux coupures réseau.
       - name: Compiler et lancer tous les tests
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: ./mvnw -B verify
 
+      # Un module sans code livré (keycloak) n'a pas de rapport de couverture
       - name: Archiver le rapport de couverture
-        if: success()
+        if: success() && hashFiles(format('{0}/target/site/jacoco/jacoco.xml', env.REPERTOIRE)) != ''
         uses: actions/upload-artifact@v7
         with:
           name: couverture-${{ inputs.service }}
-          path: services/${{ inputs.service }}/target/site/jacoco/
+          path: ${{ env.REPERTOIRE }}/target/site/jacoco/
           retention-days: 14
+
+      # L'artefact porte le nom de son composant : le job Sonar ne peut pas se fier au dossier de
+      # téléchargement, car download-artifact ne crée pas de sous-dossier quand un seul artefact correspond.
+      - name: Marquer l'artefact Sonar
+        if: success() && hashFiles(format('{0}/target/site/jacoco/jacoco.xml', env.REPERTOIRE)) != ''
+        env:
+          COMPOSANT: ${{ inputs.service }}
+        run: printf '%s\n' "$COMPOSANT" > target/composant-sonar.txt
+
+      # Repris par le job Sonar : couverture et classes compilées, sans relancer les tests.
+      # Module sans code livré (keycloak) : rien à transmettre, Sonar compile ses tests lui-même.
+      # (Avec test-classes seul, l'artefact aurait ce dossier pour racine et serait recopié au mauvais endroit.)
+      - name: Transmettre à Sonar
+        if: success() && hashFiles(format('{0}/target/site/jacoco/jacoco.xml', env.REPERTOIRE)) != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-${{ inputs.service }}
+          path: |
+            ${{ env.REPERTOIRE }}/target/composant-sonar.txt
+            ${{ env.REPERTOIRE }}/target/classes/
+            ${{ env.REPERTOIRE }}/target/test-classes/
+            ${{ env.REPERTOIRE }}/target/site/jacoco/jacoco.xml
+          retention-days: 1
 
       - name: Conserver les rapports de tests en cas d'échec
         if: failure()
@@ -54,6 +95,6 @@ jobs:
         with:
           name: rapports-tests-${{ inputs.service }}
           path: |
-            services/${{ inputs.service }}/target/surefire-reports/
-            services/${{ inputs.service }}/target/failsafe-reports/
+            ${{ env.REPERTOIRE }}/target/surefire-reports/
+            ${{ env.REPERTOIRE }}/target/failsafe-reports/
           retention-days: 7

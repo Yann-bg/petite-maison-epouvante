@@ -1,0 +1,52 @@
+# =============================================================================
+# Serveur du frontend (nginx non root, port 8080). Gabarit lu au démarrage par
+# l'image officielle : ${KEYCLOAK_EMETTEUR} et ${KEYCLOAK_CLIENT} sont remplacés
+# par envsubst (seules les variables définies sont remplacées : $uri, $request_id… restent).
+# La même image sert donc tous les environnements.
+# =============================================================================
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Nonce CSP propre à chaque réponse : $request_id (128 bits aléatoires) remplace le jeton CSP_NONCE
+    # que le build a posé sur les balises de index.html (ngCspNonce). Aucun style ni script en ligne sans lui.
+    set $csp "default-src 'none'; script-src 'self' 'nonce-$request_id'; style-src 'self' 'nonce-$request_id'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${KEYCLOAK_EMETTEUR}/; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+
+    # Configuration d'exécution lue par main.ts avant le démarrage d'Angular
+    location = /config.json {
+        include /etc/nginx/entetes-securite.conf;
+        add_header Cache-Control "no-store" always;
+        default_type application/json;
+        return 200 '{"keycloak":{"emetteur":"${KEYCLOAK_EMETTEUR}","client":"${KEYCLOAK_CLIENT}"}}';
+    }
+
+    # Sonde de vie (Kubernetes, HEALTHCHECK) : ne dépend ni de Keycloak ni des API
+    location = /sante {
+        access_log off;
+        default_type text/plain;
+        return 200 'ok';
+    }
+
+    # Fichiers nommés par leur empreinte (main-XXXX.js) : contenu immuable, cache d'un an
+    location ~* "^/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css)$" {
+        include /etc/nginx/entetes-securite.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Application monopage : toute autre adresse rend index.html (le routeur Angular affiche la page 404).
+    # index.html n'est jamais mis en cache : il porte le nonce et les empreintes des fichiers à charger.
+    location / {
+        include /etc/nginx/entetes-securite.conf;
+        add_header Cache-Control "no-cache" always;
+        sub_filter_once off;
+        sub_filter_types text/html;
+        sub_filter 'CSP_NONCE' '$request_id';
+        try_files $uri /index.html;
+    }
+}

@@ -1,21 +1,44 @@
 # =============================================================================
-# Chef d'orchestre de la CI/CD : seul workflow déclenché par les pull requests.
+# Chef d'orchestre de la CI/CD.
 #
-#   détection ─► ① CI troc · CI notification · CI frontend · Sécurité · Sonar · Lint
-#                                   │ (en parallèle)
-#                                   ▼
-#                               Verdict  ◄── seul contrôle exigé par la protection de branche
+#   détection ─► ① CI troc · CI notification · CI keycloak · CI frontend · Sécurité · Lint · Manifestes k8s  (en parallèle)
+#                       │ couverture et classes compilées (artefacts)
+#                       ▼
+#                  Qualité (Sonar)
+#                       ▼
+#             ② Images (PR vers main)  : construction, Trivy, SBOM, GHCR, signature Cosign
+#                       ▼
+#             Branche de déploiement   : deploiement/<commit> (empreintes), lien vers la PR de déploiement
+#                       ▼
+#                    Verdict  ◄── seul contrôle exigé par la protection de branche
 #
-# À venir : ② Images (build, Trivy, SBOM, signature Cosign) ► ③ DAST ZAP ► ④ Argo CD.
+# Mise en production en deux PR vers main (docs/01-processus/cicd.md) :
+#   1. dev → main : étapes ① et ②, puis la CI pousse deploiement/<commit> et donne le lien de la PR 2 ;
+#   2. deploiement/<commit> → main : ne change que k8s/app/pme/images/ ; « Vérification du déploiement »
+#      contrôle les signatures. Une fois fusionnée, Argo CD déploie. Aucune image n'est reconstruite.
 #
-# Un composant absent (pas encore de pom.xml / package.json) est simplement ignoré :
-# le pipeline reste vert pendant que le dépôt se construit.
+# Microservices : sur une pull request, la CI d'un service ne tourne que si son dossier a changé.
+# Les services ne partagent aucun code ; leurs seuls points communs relancent tout :
+#   - .github/      la CI elle-même ;
+#   - contrats/     le contrat des événements, vérifié par le producteur ET le consommateur.
+# « CI keycloak » teste le realm versionné (keycloak/) sur un Keycloak réel : jetons, rôles, flux, mots de passe.
+# Après chaque fusion (push sur dev/main) et chaque nuit, tout est reconstruit : deux PR vertes
+# séparément peuvent casser ensemble, et de nouvelles CVE apparaissent sans changement de code.
+#
+# « Manifestes Kubernetes » rend k8s/ et lui applique les politiques Kyverno, sans cluster.
+# Le déploiement lui-même est tiré par Argo CD depuis le dépôt : la CI n'a aucun accès au cluster.
+#
+# À venir : ③ DAST ZAP.
 # =============================================================================
 name: Pipeline
 
 on:
   pull_request:
     branches: [main, dev]
+  push:
+    branches: [main, dev]
+  schedule:
+    - cron: "0 2 * * *" # chaque nuit à 2 h UTC, sur la branche par défaut
   workflow_dispatch:
 
 # Moindre privilège par défaut ; chaque job n'obtient que les droits nécessaires
@@ -24,26 +47,63 @@ permissions:
 
 # Un nouveau push sur la même pull request annule l'exécution devenue inutile
 concurrency:
-  group: pipeline-${{ github.ref }}
+  group: pipeline-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   detection:
     name: Détection des composants
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       troc: ${{ steps.d.outputs.troc }}
       notification: ${{ steps.d.outputs.notification }}
+      keycloak: ${{ steps.d.outputs.keycloak }}
       frontend: ${{ steps.d.outputs.frontend }}
+      composants: ${{ steps.d.outputs.composants }} # liste JSON des composants construits
+      tag: ${{ steps.d.outputs.tag }}               # 7 premiers caractères du commit de tête de la PR
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historique complet : comparaison avec la branche cible de la PR
+
+      # Un composant est construit s'il existe ET (événement hors PR, ou son dossier a changé,
+      # ou un élément commun a changé). La décision est écrite dans le résumé du run.
       - id: d
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          TETE: ${{ github.event.pull_request.head.sha }}
         run: |
-          {
-            echo "troc=$([ -f services/troc/pom.xml ] && echo true || echo false)"
-            echo "notification=$([ -f services/notification/pom.xml ] && echo true || echo false)"
-            echo "frontend=$([ -f frontend/package.json ] && echo true || echo false)"
-          } >> "$GITHUB_OUTPUT"
+          construits=()
+          if [ "$EVENEMENT" = "pull_request" ]; then
+            git diff --name-only "origin/$BASE...HEAD" > modifies.txt
+          else
+            : > modifies.txt
+          fi
+          commun='^(\.github/|contrats/)'
+
+          decider() { # $1 composant, $2 dossier, $3 fichier qui prouve sa présence
+            if [ ! -f "$3" ]; then
+              echo "$1=false" >> "$GITHUB_OUTPUT"; echo "| $1 | ignoré | absent du dépôt |" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$EVENEMENT" != "pull_request" ]; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"; construits+=("$1"); echo "| $1 | construit | $EVENEMENT : reconstruction complète |" >> "$GITHUB_STEP_SUMMARY"
+            elif grep -Eq "^$2/" modifies.txt; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"; construits+=("$1"); echo "| $1 | construit | dossier $2/ modifié |" >> "$GITHUB_STEP_SUMMARY"
+            elif grep -Eq "$commun" modifies.txt; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"; construits+=("$1"); echo "| $1 | construit | élément commun modifié (.github/ ou contrats/) |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$1=false" >> "$GITHUB_OUTPUT"; echo "| $1 | ignoré | non modifié par cette PR |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+
+          { echo "### Composants à construire"; echo; echo "| Composant | Décision | Raison |"; echo "|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
+          decider troc services/troc services/troc/pom.xml
+          decider notification services/notification services/notification/pom.xml
+          decider keycloak keycloak keycloak/pom.xml
+          decider frontend frontend frontend/package.json
+          echo "composants=$(jq -cn '$ARGS.positional' --args "${construits[@]}")" >> "$GITHUB_OUTPUT"
+          echo "tag=${TETE:0:7}" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
@@ -65,6 +125,16 @@ jobs:
     with:
       service: notification
 
+  # Realm Keycloak : tests seulement (aucune image). Le dossier est passé à la place de services/<nom>.
+  ci-keycloak:
+    name: CI keycloak
+    needs: detection
+    if: needs.detection.outputs.keycloak == 'true'
+    uses: ./.github/workflows/ci-java.yml
+    with:
+      service: keycloak
+      repertoire: keycloak
+
   ci-frontend:
     name: CI frontend
     needs: detection
@@ -79,9 +149,15 @@ jobs:
       security-events: write # publier les rapports dans l'onglet Security
       actions: read          # requis par CodeQL sur un dépôt privé
 
+  # Après les CI de service : Sonar reprend leur couverture et leurs classes compilées au lieu de
+  # relancer tous les tests. Un service non modifié est seulement compilé (pas de nouveau code à couvrir).
   sonar:
     name: Qualité (Sonar)
+    needs: [ci-troc, ci-notification, ci-keycloak, ci-frontend]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     uses: ./.github/workflows/sonar.yml
+    with:
+      artefacts-java: ${{ needs.ci-troc.result == 'success' || needs.ci-notification.result == 'success' }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -94,14 +170,187 @@ jobs:
       - name: Vérifier la syntaxe et les expressions des workflows
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 -color
 
+  # Manifestes rendus par Kustomize (comme Argo CD), tests des politiques Kyverno dans les deux sens,
+  # puis politiques appliquées aux manifestes de l'application : un Deployment non conforme est refusé
+  # ici, avant d'être refusé à l'admission dans le cluster.
+  manifestes-k8s:
+    name: Manifestes Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KYVERNO: ghcr.io/kyverno/kyverno-cli:v1.20.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rendre les manifestes (Kustomize)
+        run: |
+          mkdir -p rendu
+          kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/app/pme > rendu/app.yaml
+          kubectl kustomize k8s/securite > rendu/securite.yaml
+          kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/argocd > rendu/argocd.yaml
+          grep -c '^kind:' rendu/*.yaml
+      - name: Tester les politiques Kyverno (ressources conformes et fautives)
+        run: docker run --rm -v "$PWD:/repo:ro" --workdir /repo "$KYVERNO" test k8s/securite/kyverno/tests
+      - name: Appliquer les politiques aux manifestes de l'application
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --workdir /repo "$KYVERNO" apply \
+            k8s/securite/kyverno/conteneurs-durcis.yaml \
+            k8s/securite/kyverno/images-autorisees.yaml \
+            k8s/securite/kyverno/sondes-obligatoires.yaml \
+            --resource rendu/app.yaml --values-file k8s/securite/kyverno/tests/valeurs.yaml
+
+  # ---------------------------------------------------------------------------
+  # ② Images : seulement sur une PR vers main, venant d'une branche du dépôt (une PR de fork n'a qu'un
+  # jeton en lecture), hors PR de déploiement (rien à reconstruire), une fois l'étape ① entièrement verte.
+  # ---------------------------------------------------------------------------
+  images:
+    name: Images
+    needs: [detection, ci-troc, ci-notification, ci-keycloak, ci-frontend, securite, sonar, lint-pipeline, manifestes-k8s]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && github.event_name == 'pull_request' && github.base_ref == 'main'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.head_ref, 'deploiement/')
+      && needs.detection.outputs.composants != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        composant: ${{ fromJSON(needs.detection.outputs.composants) }}
+    uses: ./.github/workflows/images.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      composant: ${{ matrix.composant }}
+      tag: ${{ needs.detection.outputs.tag }}
+
+  # Branche deploiement/<commit> : part du commit de tête de la PR et ne change que k8s/app/pme/images/.
+  # Une PR créée avec le GITHUB_TOKEN ne déclencherait aucun workflow : la CI donne donc le lien, et une
+  # personne ouvre la PR 2 après avoir fusionné la PR 1.
+  deploiement:
+    name: Branche de déploiement
+    needs: [detection, images]
+    if: ${{ !cancelled() && needs.images.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # pousser deploiement/<commit> ; main et dev restent protégées
+    env:
+      KUSTOMIZE: registry.k8s.io/kustomize/kustomize:v5.8.3
+      TAG: ${{ needs.detection.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: references
+
+      - name: Écrire les empreintes publiées
+        run: |
+          for f in references/*.txt; do
+            read -r composant nom tag empreinte < "$f"
+            docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/w" -w /w/k8s/app/pme/images "$KUSTOMIZE" \
+              edit set image "$nom=$nom:$tag@$empreinte"
+            echo "| $composant | \`$tag@$empreinte\` |" >> lignes.md
+          done
+          git diff --stat
+
+      # Relancer la PR 1 sur le même commit remplace la branche : images reconstruites, nouvelles empreintes
+      - name: Pousser la branche et donner le lien de la PR de déploiement
+        env:
+          TITRE: "deploy: images ${{ needs.detection.outputs.tag }}"
+        run: |
+          branche="deploiement/$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branche"
+          git add k8s/app/pme/images/kustomization.yaml
+          git commit -m "$TITRE"
+          git push --force origin "$branche"
+          lien="https://github.com/$GITHUB_REPOSITORY/compare/main...$branche?expand=1&title=$(jq -rn --arg t "$TITRE" '$t|@uri')"
+          {
+            echo "### PR de déploiement"
+            echo
+            echo "| Composant | Image publiée |"
+            echo "|---|---|"
+            cat lignes.md
+            echo
+            echo "1. Fusionner cette PR (le code) ;"
+            echo "2. ouvrir la PR de déploiement : [$branche → main]($lien) ;"
+            echo "3. après sa fusion, Argo CD déploie ; ramener ensuite main dans dev."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=PR de déploiement::Après la fusion de cette PR, ouvrir : $lien"
+
+  # PR de déploiement : elle ne doit changer que les empreintes, et chaque image désignée doit être
+  # signée par images.yml de ce dépôt, avec son SBOM attesté.
+  verification-deploiement:
+    name: Vérification du déploiement
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'deploiement/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read # lire signatures et attestations, même si un paquet est encore privé
+    env:
+      COSIGN_VERSION: v3.1.6
+      IDENTITE: ^https://github\.com/Yann-bg/petite-maison-epouvante/\.github/workflows/images\.yml@.+$
+      EMETTEUR: https://token.actions.githubusercontent.com
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Seul le fichier des images change
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          autres=$(git diff --name-only "origin/$BASE...HEAD" | grep -vx 'k8s/app/pme/images/kustomization.yaml' || true)
+          if [[ -n "$autres" ]]; then
+            echo "::error::Une PR de déploiement ne change que k8s/app/pme/images/kustomization.yaml. Autres fichiers :"
+            echo "$autres"
+            exit 1
+          fi
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4 (commit épinglé : une étiquette peut être déplacée)
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+
+      - name: Images désignées par empreinte, signées, SBOM attesté
+        env:
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$JETON" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/app/pme > app.yaml
+          motif='ghcr\.io/yann-bg/petite-maison-epouvante/[a-z]+'
+          grep -oE "image: *${motif}[^ ]*" app.yaml | awk '{print $2}' | sort -u > images.txt
+          cat images.txt
+          if grep -vE "^${motif}:[0-9a-f]{7}@sha256:[0-9a-f]{64}$" images.txt; then
+            echo "::error::Image ci-dessus non désignée par tag de commit et empreinte"
+            exit 1
+          fi
+          while read -r image; do
+            reference="${image%%:*}@${image#*@}"
+            cosign verify --certificate-identity-regexp "$IDENTITE" --certificate-oidc-issuer "$EMETTEUR" \
+              "$reference" > /dev/null
+            cosign verify-attestation --type spdxjson --certificate-identity-regexp "$IDENTITE" \
+              --certificate-oidc-issuer "$EMETTEUR" "$reference" > /dev/null
+            echo "| \`$image\` | signée, SBOM attesté |" >> "$GITHUB_STEP_SUMMARY"
+          done < images.txt
+
   # ---------------------------------------------------------------------------
   # Verdict : un seul contrôle à exiger dans la protection de branche.
-  # Échoue si un job a échoué ou a été annulé ; un composant ignoré (absent) est accepté.
+  # Échoue si un job a échoué ou a été annulé ; un composant ignoré (absent ou non modifié) est accepté.
+  # Sonar sauté parce qu'une CI de service a échoué : cette CI suffit à faire échouer le Verdict.
   # ---------------------------------------------------------------------------
   verdict:
     name: Verdict
     if: always()
-    needs: [detection, ci-troc, ci-notification, ci-frontend, securite, sonar, lint-pipeline]
+    needs: [detection, ci-troc, ci-notification, ci-keycloak, ci-frontend, securite, sonar, lint-pipeline, manifestes-k8s,
+            images, deploiement, verification-deploiement]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les contrôles doivent être verts

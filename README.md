@@ -52,13 +52,16 @@ Schéma détaillé et justifications : [docs/02-poc/architecture.md](docs/02-poc
 Un seul point d'entrée, **Pipeline** ([pipeline.yml](.github/workflows/pipeline.yml)), est déclenché par chaque pull request vers `dev` ou `main` :
 
 ```
-détection des composants ─► ① CI troc · CI notification · CI frontend · Sécurité · Qualité (Sonar) · Lint pipeline
-                                                         │ tout vert
+détection des composants ─► ① CI troc · CI notification · CI keycloak · CI frontend · Sécurité · Qualité (Sonar)
+                              · Lint pipeline · Manifestes Kubernetes
+                                                         │ tout vert (Verdict)
                                                          ▼
-                                     ② Images (build, scan Trivy, SBOM, signature) ─► ③ Déploiement GitOps (Argo CD)
+          ② Images, PR vers main seulement (build, scan Trivy, SBOM, signature, publication GHCR) ─► lien vers la PR de déploiement
+                                                         ▼
+          ③ PR de déploiement vers main (nouveau tag dans k8s/) ─► fusion ─► Argo CD synchronise le cluster
 ```
 
-Les étapes ② et ③ seront ajoutées quand les services existeront. Détail : [docs/01-processus/cicd.md](docs/01-processus/cicd.md).
+L'étape ① est en place. Les étapes ② et ③ sont décrites dans [docs/01-processus/cicd.md](docs/01-processus/cicd.md) ; l'étape ② reste à réaliser.
 
 ## Conventions
 
@@ -69,7 +72,14 @@ Les étapes ② et ③ seront ajoutées quand les services existeront. Détail :
 
 ## Démarrage
 
-*À compléter dès que les premiers services existent* (Docker Compose, puis Minikube).
+| Besoin | Commande | Détail |
+|---|---|---|
+| Un service seul, avec ses tests | `cd services/troc && ./mvnw verify` | PostgreSQL et Kafka éphémères (Testcontainers) |
+| Keycloak sur le poste | `cp docker/.env.example docker/.env`, puis `docker compose -f docker/compose.yaml up -d --wait` | [keycloak/](keycloak/README.md#lancement-local) |
+| Plateforme complète (Minikube, Argo CD) | `bash k8s/minikube.sh`, puis `bash k8s/verifier.sh` | [k8s/](k8s/README.md) |
+| Se connecter à la plateforme dans le navigateur | `minikube -p pme tunnel`, fichier `hosts`, autorité locale, puis `bash k8s/comptes-demo.sh` | [k8s/](k8s/README.md#accès-depuis-le-poste) |
+
+En lancement local, chaque service démarre par `spring-boot:test-run` sa propre base et son propre Kafka : les événements du troc n'atteignent donc pas le service notification. Seule la plateforme complète montre l'échange par Kafka. Suite prévue : un compose de développement avec un Kafka et un PostgreSQL communs.
 
 ## Feuille de route
 
@@ -80,7 +90,9 @@ Les étapes ② et ③ seront ajoutées quand les services existeront. Détail :
 | 2 | Exigences, backlog, architecture technique | ⏳ |
 | 3 | Expérimentations : broker (Kafka contre RabbitMQ), TLS/cert-manager, OpenTelemetry | ⏳ |
 | 4 | Services troc et notification, frontend, Keycloak | ⏳ |
-| 5 | Images, scans, SBOM, signature ; déploiement Minikube et Argo CD | ⏳ |
+| 5a | Déploiement Minikube : manifestes, sécurité, Argo CD ([k8s/](k8s/README.md), 35 contrôles sur le cluster) | ✅ cluster vierge déployé par Argo CD sans intervention, en une douzaine de minutes ; 35/35 (17/12) |
+| 5c | Accès depuis le poste : tunnel, autorité locale, comptes de démonstration ([k8s/](k8s/README.md#accès-depuis-le-poste)) ; compose de développement avec un Kafka et un PostgreSQL communs | ⏳ accès et parcours annonce → notification vérifiés dans le navigateur (17/12) ; compose à faire |
+| 5b | Images en CI : tag = 7 premiers caractères du commit, scan, SBOM, signature, GHCR ; mise en production en 2 PR vers `main` ([cicd.md](docs/01-processus/cicd.md#mise-en-production-en-deux-pull-requests)) | ⏳ premier run sur la PR `dev` → `main` (17/12) : notification, keycloak, frontend construites, scannées, publiées, signées sans clé, SBOM attesté et vérifié ; troc refusée par GHCR (paquet sans accès en écriture pour le dépôt) ; restent la PR de déploiement, puis `images-signees` en refus |
 | 6 | Observabilité, tests de charge k6, DAST OWASP ZAP | ⏳ |
 | 7 | Analyse de sécurité et plan de remédiation | ⏳ |
 | 8 | Support de soutenance et vidéo de secours | ⏳ |

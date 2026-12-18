@@ -1,0 +1,273 @@
+# =============================================================================
+# NetworkPolicies du namespace epouvante : tout est refusé, puis chaque flux nécessaire est ouvert un par un.
+# Appliquées par Calico (minikube start --cni=calico) ; le CNI par défaut de Minikube les ignorerait.
+# Flux Kafka entrants : générés par Strimzi (port 9093 réservé à troc et notification par networkPolicyPeers).
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: refus-par-defaut
+  namespace: epouvante
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: resolution-dns
+  namespace: epouvante
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# Seul Traefik joint les applications, et seulement sur leur port applicatif (8080) :
+# les ports de gestion (sondes, métriques) restent fermés à l'Ingress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: entree-depuis-traefik
+  namespace: epouvante
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [frontend, troc, notification, keycloak]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: traefik }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# Services métier : leur base, le broker, et les clés publiques de Keycloak (JWKS). Rien d'autre,
+# en particulier aucun accès à Internet ni à la base de l'autre service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sortie-troc
+  namespace: epouvante
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: troc }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: troc-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels: { strimzi.io/name: evenements-kafka } # nœuds Kafka seulement
+      ports:
+        - { protocol: TCP, port: 9093 }
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: keycloak }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sortie-notification
+  namespace: epouvante
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: notification }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: notification-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels: { strimzi.io/name: evenements-kafka } # nœuds Kafka seulement
+      ports:
+        - { protocol: TCP, port: 9093 }
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: keycloak }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# Keycloak : reçoit les services (JWKS) et le Job d'import ; joint sa base ; échange son cache avec
+# ses autres réplicas (7800, et 57800 pour la détection de panne).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak
+  namespace: epouvante
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: keycloak }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [troc, notification, keycloak-import-realm]
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: keycloak }
+      ports:
+        - { protocol: TCP, port: 7800 }
+        - { protocol: TCP, port: 57800 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: keycloak-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: keycloak }
+      ports:
+        - { protocol: TCP, port: 7800 }
+        - { protocol: TCP, port: 57800 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sortie-import-realm
+  namespace: epouvante
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: keycloak-import-realm }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: keycloak }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# Bases : chaque base n'accepte que son service (et Keycloak la sienne). Les instances d'une même base
+# se répliquent entre elles ; l'opérateur CloudNativePG interroge leur gestionnaire d'instance (8000).
+# La sortie vers 5432 est ouverte entre instances : la séparation est assurée à l'entrée de chaque base.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bases-de-donnees
+  namespace: epouvante
+spec:
+  podSelector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: In
+        values: [troc-db, notification-db, keycloak-db]
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: troc }
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: troc-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: notification }
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: notification-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: keycloak }
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: keycloak-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: cnpg-system }
+      ports:
+        - { protocol: TCP, port: 8000 }
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: cnpg.io/cluster
+                operator: Exists
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# Composants pilotés par l'API Kubernetes : gestionnaire d'instance CloudNativePG, opérateur d'entités
+# Strimzi (topics, utilisateurs). Le port dépend du cluster : 443 ou 6443, et 8443 sous Minikube, où la
+# politique s'applique après traduction de l'adresse du service kubernetes vers celle du serveur d'API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sortie-api-kubernetes-bases
+  namespace: epouvante
+spec:
+  podSelector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 6443 }
+        - { protocol: TCP, port: 8443 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sortie-api-kubernetes-strimzi
+  namespace: epouvante
+spec:
+  # Opérateur d'entités (topics, comptes), nœuds Kafka et Extra Metrics : avec Strimzi 1.4, un nœud lit au
+  # démarrage son propre Secret par l'API Kubernetes, Extra Metrics le Secret « evenements-trustbundle ».
+  # Sans cette sortie, le nœud s'arrête (« Failed to retrieve Secret ») et Extra Metrics attend sans fin.
+  # Écart révélé par le premier déploiement par Argo CD, où les politiques précèdent Kafka (vague 2).
+  podSelector:
+    matchExpressions:
+      - { key: strimzi.io/name, operator: In, values: [evenements-entity-operator, evenements-kafka, evenements-extra-metrics] }
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 6443 }
+        - { protocol: TCP, port: 8443 }
+---
+# Kafka : les nœuds échangent entre eux (contrôleur 9090, réplication 9091) ; l'opérateur d'entités et
+# Extra Metrics (retard des consommateurs) joignent les nœuds sur le port interne 9091.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sortie-kafka
+  namespace: epouvante
+spec:
+  podSelector:
+    matchLabels: { strimzi.io/cluster: evenements }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { strimzi.io/name: evenements-kafka } # nœuds Kafka seulement
+      ports:
+        - { protocol: TCP, port: 9090 }
+        - { protocol: TCP, port: 9091 }

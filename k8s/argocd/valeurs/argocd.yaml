@@ -1,0 +1,42 @@
+# Argo CD 3.6 (chart argo-cd 10.20.12), installé une fois par k8s/minikube.sh ; il gère ensuite tout le reste.
+dex:
+  enabled: false # pas de SSO pour le POC : compte admin local
+notifications:
+  enabled: false
+configs:
+  params:
+    server.insecure: false
+  cm:
+    exec.enabled: false # pas de terminal dans les pods depuis l'interface d'Argo CD
+    # Le realm Keycloak et les réglages de son import sont lus hors de k8s/ (source unique : keycloak/)
+    kustomize.buildOptions: --load-restrictor LoadRestrictionsNone
+    # Santé d'une Application enfant : sans cette règle, l'Application racine n'attend pas qu'une vague
+    # soit en bonne santé avant de lancer la suivante (opérateurs avant leurs ressources)
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+    # Minikube : un Service LoadBalancer (Traefik) n'a d'adresse externe qu'avec « minikube tunnel », lancé sur
+    # le poste. Sans ces deux règles, Argo CD les jugerait « Progressing » pour toujours et bloquerait les vagues
+    # suivantes. L'accès réel par Traefik est vérifié par k8s/verifier.sh (contrôles C).
+    resource.customizations.health.Service: |
+      hs = { status = "Healthy", message = "" }
+      if obj.spec ~= nil and obj.spec.type == "LoadBalancer" then
+        if obj.status == nil or obj.status.loadBalancer == nil or obj.status.loadBalancer.ingress == nil then
+          hs.message = "LoadBalancer sans adresse externe : normal sur Minikube sans « minikube tunnel »"
+        end
+      end
+      return hs
+    resource.customizations.health.networking.k8s.io_Ingress: |
+      hs = { status = "Healthy", message = "" }
+      if obj.status == nil or obj.status.loadBalancer == nil or obj.status.loadBalancer.ingress == nil then
+        hs.message = "Ingress sans adresse externe : normal sur Minikube sans « minikube tunnel »"
+      end
+      return hs

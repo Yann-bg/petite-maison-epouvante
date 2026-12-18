@@ -1,0 +1,12 @@
+# Namespace de l'application. Pod Security Admission au niveau « restricted » (contrôle natif de
+# Kubernetes) : un pod root, privilégié, avec élévation de privilèges ou sans profil seccomp est refusé
+# avant même Kyverno, qui ajoute les règles que ce niveau ne couvre pas (kyverno/).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: epouvante
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

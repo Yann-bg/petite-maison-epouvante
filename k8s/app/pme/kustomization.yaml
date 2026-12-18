@@ -1,0 +1,39 @@
+# Variante Minikube (profil pme, un seul nœud de 8 Go) : mêmes manifestes que la base, taille réduite.
+# Seuls les réplicas changent ; sécurité, sondes et configuration sont identiques à la production.
+#   - Kafka : 1 nœud (ADR 004 : « en développement, un cluster à 1 broker suffit, même manifeste ») ;
+#     réplication 1 et min.insync.replicas 1, sinon aucune écriture acks=all ne serait possible.
+#   - PostgreSQL : 1 instance par base ; Keycloak, troc, notification : 1 réplica (le HPA peut monter).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base
+
+# Images publiées par la CI (tag de commit et empreinte), mises à jour par les PR de déploiement
+components:
+  - images
+
+patches:
+  - target: { kind: KafkaNodePool, name: mixte }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 1 }
+  - target: { kind: Kafka, name: evenements }
+    patch: |
+      - { op: replace, path: /spec/kafka/config/default.replication.factor, value: 1 }
+      - { op: replace, path: /spec/kafka/config/min.insync.replicas, value: 1 }
+      - { op: replace, path: /spec/kafka/config/offsets.topic.replication.factor, value: 1 }
+      - { op: replace, path: /spec/kafka/config/transaction.state.log.replication.factor, value: 1 }
+      - { op: replace, path: /spec/kafka/config/transaction.state.log.min.isr, value: 1 }
+  - target: { kind: KafkaTopic }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 1 }
+      - { op: replace, path: /spec/config/min.insync.replicas, value: 1 }
+  - target: { kind: Cluster, group: postgresql.cnpg.io }
+    patch: |
+      - { op: replace, path: /spec/instances, value: 1 }
+  - target: { kind: Deployment, name: keycloak }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 1 }
+  - target: { kind: HorizontalPodAutoscaler, name: troc|notification }
+    patch: |
+      - { op: replace, path: /spec/minReplicas, value: 1 }

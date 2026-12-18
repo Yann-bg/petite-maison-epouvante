@@ -1,0 +1,175 @@
+# =============================================================================
+# Kafka 4.4 opéré par Strimzi 1.4 (ADR 004, EXP-01) : cluster, topics, un utilisateur par service.
+# Base de production : 3 nœuds KRaft, réplication 3, min.insync.replicas 2.
+# Le profil Minikube (k8s/app/pme) ramène le cluster à 1 nœud avec le même manifeste.
+# =============================================================================
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: mixte
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 2Gi
+        deleteClaim: false # supprimer le cluster ne supprime pas les messages
+        kraftMetadata: shared
+  resources:
+    requests: { cpu: 200m, memory: 768Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  jvmOptions:
+    -Xms: 384m
+    -Xmx: 384m
+  template:
+    pod:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+    kafkaContainer:
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true # Strimzi monte un volume pour /tmp
+        capabilities: { drop: [ALL] }
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: evenements
+spec:
+  kafka:
+    listeners:
+      # Listener unique : TLS + SCRAM-SHA-512, joignable par les seuls pods des deux services.
+      # Strimzi traduit networkPolicyPeers en NetworkPolicy sur le port 9093.
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+        authentication:
+          type: scram-sha-512
+        networkPolicyPeers:
+          - podSelector:
+              matchLabels: { app.kubernetes.io/name: troc }
+          - podSelector:
+              matchLabels: { app.kubernetes.io/name: notification }
+    authorization:
+      type: simple # ACL des KafkaUser ; tout ce qui n'est pas accordé est refusé
+    config:
+      auto.create.topics.enable: false # chaque topic est déclaré (KafkaTopic)
+      default.replication.factor: 3
+      min.insync.replicas: 2 # avec acks=all : une écriture survit à la perte d'un nœud
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+  entityOperator:
+    topicOperator:
+      resources:
+        requests: { cpu: 50m, memory: 192Mi }
+        limits: { cpu: 500m, memory: 256Mi }
+    userOperator:
+      resources:
+        requests: { cpu: 50m, memory: 192Mi }
+        limits: { cpu: 500m, memory: 256Mi }
+    template:
+      pod:
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile: { type: RuntimeDefault }
+      topicOperatorContainer:
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+      userOperatorContainer:
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+  # Retard des groupes de consommateurs, vu du cluster (alertes de l'observabilité). « Extra Metrics »
+  # remplace le Kafka Exporter dans Strimzi 1.4 (spec.kafkaExporter y est signalé obsolète).
+  extraMetrics:
+    prometheusEndpoint: {}
+    topicRegex: "annonce\\..*"
+    groupRegex: "notification"
+    resources:
+      requests: { cpu: 20m, memory: 192Mi }
+      limits: { cpu: 500m, memory: 256Mi }
+    template:
+      pod:
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile: { type: RuntimeDefault }
+      container:
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: annonce.publiee
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  partitions: 3 # 3 consommateurs en parallèle au plus ; l'ordre est garanti par annonce (clé)
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    retention.ms: 604800000 # 7 jours : un consommateur arrêté une semaine ne perd rien (ADR 006)
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: annonce.publiee.dlt
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  partitions: 3
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    retention.ms: 2592000000 # 30 jours : le rebut est examiné et rejoué à la main (ADR 006)
+---
+# Un utilisateur par service, avec le strict nécessaire. Strimzi génère pour chacun un Secret du même nom
+# (mot de passe, sasl.jaas.config), lu par le Deployment du service.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: troc
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      # Publie annonce.publiee ; ne lit rien
+      - resource: { type: topic, name: annonce.publiee, patternType: literal }
+        operations: [Write, Describe]
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: notification
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      # Lit annonce.publiee dans le groupe notification ; ne publie que dans le rebut
+      - resource: { type: topic, name: annonce.publiee, patternType: literal }
+        operations: [Read, Describe]
+      - resource: { type: group, name: notification, patternType: literal }
+        operations: [Read]
+      - resource: { type: topic, name: annonce.publiee.dlt, patternType: literal }
+        operations: [Write, Describe]

@@ -1,0 +1,116 @@
+# =============================================================================
+# Service troc. Valeurs par défaut pour le poste de développement ;
+# en cluster, chaque valeur sensible ou propre à l'environnement vient d'une
+# variable d'environnement (ConfigMap / Secret Kubernetes), jamais du dépôt.
+# =============================================================================
+spring:
+  application:
+    name: troc
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # --- PostgreSQL (base dédiée au service), schéma géré par Flyway -----------
+  datasource:
+    url: ${TROC_DB_URL:jdbc:postgresql://localhost:5432/troc}
+    username: ${TROC_DB_UTILISATEUR:troc}
+    password: ${TROC_DB_MOT_DE_PASSE:}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # le schéma n'évolue que par les migrations Flyway
+  flyway:
+    locations: classpath:db/migration
+
+  # --- Kafka : producteur fiable (EXP-01, ADR 004) ---------------------------
+  # En cluster : SASL_SSL + SCRAM-SHA-512, identifiants du KafkaUser « troc »
+  # (variables SPRING_KAFKA_SECURITY_PROTOCOL, SPRING_KAFKA_PROPERTIES_SASL_*).
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVEURS:localhost:9092}
+    producer:
+      acks: all # écrit sur toutes les répliques synchronisées (min.insync.replicas=2)
+      retries: 2147483647
+      properties:
+        enable.idempotence: true # pas de doublon dû aux renvois automatiques
+        max.in.flight.requests.per.connection: 5 # ordre garanti avec l'idempotence
+        # Délais bornés : un broker injoignable fait échouer l'envoi vite, le relais réessaie au passage suivant.
+        # max.block.ms borne l'attente des métadonnées dans send() (60 s par défaut, constaté en test de panne).
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    # Contexte de trace (traceparent) écrit dans les en-têtes Kafka par le relais lui-même (PropagationTrace) :
+    # l'observation automatique de KafkaTemplate est laissée désactivée (client d'administration, droits en plus).
+    admin:
+      auto-create: false # topics déclarés par Strimzi (KafkaTopic), jamais par le service
+
+  # --- Jetons Keycloak (resource server) --------------------------------------
+  # Clés publiques lues sur l'adresse INTERNE de Keycloak (JWKS, mises en cache) : pas de découverte OIDC
+  # au démarrage, pas de dépendance à l'adresse publique depuis le pod. L'émetteur attendu reste l'adresse
+  # publique, celle inscrite dans le claim « iss » des jetons.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_EMETTEUR:http://localhost:8180/realms/epouvante}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/epouvante/protocol/openid-connect/certs}
+          audiences: troc # un jeton émis pour un autre service est refusé
+          jws-algorithms: RS256
+
+server:
+  port: 8080
+  shutdown: graceful # termine les requêtes en cours avant l'arrêt du pod
+  forward-headers-strategy: framework # derrière Traefik : schéma et hôte d'origine (en-tête Location)
+
+# --- Observabilité ------------------------------------------------------------
+management:
+  server:
+    port: 8081 # sondes et métriques sur un port distinct, jamais exposé par l'Ingress
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true # /actuator/health/liveness et /readiness pour Kubernetes
+      show-details: never
+  metrics:
+    tags:
+      application: troc
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true # histogrammes : p95 calculable dans Prometheus (indicateur I3)
+  otlp:
+    metrics:
+      export:
+        enabled: false # métriques collectées par Prometheus ; OTLP sert aux traces
+  tracing:
+    sampling:
+      probability: ${TRACES_ECHANTILLONNAGE:1.0}
+  # Export des traces : MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT (collecteur OpenTelemetry)
+
+# --- Règles métier ------------------------------------------------------------
+troc:
+  moderation:
+    # Liste revue par l'équipe de modération ; modifiable sans changer le code (ConfigMap)
+    termes-sensibles:
+      - contrefaçon
+      - contrefait
+      - bootleg
+      - copie pirate
+      - arme
+      - munition
+      - couteau
+      - drogue
+      - cannabis
+      - nazi
+  outbox:
+    intervalle: 500ms
+    purge: "0 0 3 * * *" # chaque nuit à 3 h
+    taille-lot: 100
+    delai-envoi: 16s # > max.block.ms + delivery.timeout.ms : le résultat de l'envoi est toujours connu
+    retention: 7d

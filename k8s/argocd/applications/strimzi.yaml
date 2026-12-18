@@ -1,0 +1,29 @@
+# Opérateur Strimzi 1.4 : Kafka (valeurs/strimzi.yaml)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: strimzi
+  namespace: argocd
+  labels:
+    epouvante.fr/source: chart # révision réglée par l'Application racine (racine.yaml)
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: plateforme
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: strimzi
+  sources:
+    - repoURL: https://strimzi.io/charts/
+      chart: strimzi-kafka-operator
+      targetRevision: 1.4.0
+      helm:
+        releaseName: strimzi
+        valueFiles: [$valeurs/k8s/argocd/valeurs/strimzi.yaml]
+    - repoURL: https://github.com/Yann-bg/petite-maison-epouvante.git
+      targetRevision: main
+      ref: valeurs
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

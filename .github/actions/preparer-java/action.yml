@@ -1,7 +1,7 @@
 # Action composite : prépare Java 25 et Maven pour un service.
 # Évite de répéter le même bloc dans ci-java.yml, securite.yml et sonar.yml.
 name: Préparer Java et Maven
-description: Installe Java 25, met en cache les dépendances et télécharge Maven via le wrapper (3 essais, miroir de secours)
+description: Installe Java 25, met en cache les dépendances, choisit le dépôt Maven (miroir Google de Maven Central, sinon Maven Central) et télécharge Maven via le wrapper
 
 inputs:
   repertoire:
@@ -25,21 +25,48 @@ runs:
         path: ~/.m2/wrapper
         key: maven-wrapper-${{ hashFiles('**/.mvn/wrapper/maven-wrapper.properties') }}
 
-    # Maven Central refuse parfois les runners GitHub (« Failed to fetch ») :
-    # essai 1 sur Maven Central, essais 2 et 3 sur le miroir officiel chez Google.
-    - name: Télécharger Maven (3 essais, miroir de secours)
+    # Dépôt de téléchargement de Maven ET des dépendances :
+    #   - en premier, le miroir officiel de Maven Central chez Google. Maven Central limite le débit des
+    #     adresses IP partagées des runners GitHub (HTTP 429, vu sur la PR feat/keycloak : un pom.xml
+    #     nouveau invalide le cache et force le téléchargement de toutes les dépendances) ;
+    #   - en secours, Maven Central.
+    # Le dépôt retenu sert à toutes les étapes suivantes du job (settings.xml, MVNW_REPOURL).
+    # Les sommes de contrôle sont vérifiées strictement (MAVEN_ARGS=--strict-checksums) : un artefact dont
+    # l'empreinte ne correspond pas fait échouer le build au lieu d'un simple avertissement.
+    - name: Choisir le dépôt Maven et télécharger Maven (3 essais)
       shell: bash
       working-directory: ${{ inputs.repertoire }}
       run: |
         miroir=https://maven-central.storage-download.googleapis.com/maven2
+        central=https://repo.maven.apache.org/maven2
         for essai in 1 2 3; do
-          if [ "$essai" -eq 1 ]; then depot=""; else depot="$miroir"; fi
+          if [ "$essai" -eq 2 ]; then depot="$central"; else depot="$miroir"; fi
           if MVNW_REPOURL="$depot" ./mvnw -B -q --version; then
             # Le dossier de Maven dépend de son URL : les étapes suivantes gardent la même
-            [ -z "$depot" ] || echo "MVNW_REPOURL=$depot" >> "$GITHUB_ENV"
+            {
+              echo "MVNW_REPOURL=$depot"
+              echo "MAVEN_ARGS=--strict-checksums"
+            } >> "$GITHUB_ENV"
+            mkdir -p ~/.m2
+            if [ "$depot" = "$miroir" ]; then
+              # Remplace le settings.xml écrit par setup-java (identifiants de publication inutiles ici)
+              cat > ~/.m2/settings.xml <<XML
+        <settings>
+          <mirrors>
+            <mirror>
+              <id>google-maven-central</id>
+              <name>Miroir officiel de Maven Central (Google Cloud Storage)</name>
+              <url>$miroir</url>
+              <mirrorOf>central</mirrorOf>
+            </mirror>
+          </mirrors>
+        </settings>
+        XML
+            fi
+            echo "Dépôt Maven retenu : $depot (essai $essai)" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::warning::Téléchargement de Maven échoué (essai $essai), nouvel essai dans $((essai * 20)) s"
+          echo "::warning::Téléchargement de Maven depuis $depot échoué (essai $essai), nouvel essai dans $((essai * 20)) s"
           sleep $((essai * 20))
         done
         exit 1

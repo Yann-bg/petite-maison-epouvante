@@ -1,0 +1,2 @@
+# Le Dockerfile ne copie rien du dossier : contexte de build vide (ni target/ ni sources de test)
+*

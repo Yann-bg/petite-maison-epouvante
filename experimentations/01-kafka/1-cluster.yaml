@@ -1,0 +1,58 @@
+# =============================================================================
+# EXP-01 : cluster Kafka géré par l'opérateur Strimzi (API kafka.strimzi.io/v1).
+#   - 3 nœuds KRaft (rôles contrôleur + broker), sans ZooKeeper
+#   - un seul listener client : TLS + authentification SCRAM-SHA-512
+#   - autorisations par ACL (refus par défaut)
+#   - durabilité : réplication 3, min.insync.replicas 2
+# =============================================================================
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: mixte
+  namespace: exp-kafka
+  labels:
+    strimzi.io/cluster: evenements
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 2Gi
+        deleteClaim: true
+        kraftMetadata: shared
+  resources:
+    requests: { memory: 768Mi, cpu: 200m }
+    limits: { memory: 1Gi }
+  jvmOptions:
+    -Xms: 384m
+    -Xmx: 384m
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: evenements
+  namespace: exp-kafka
+spec:
+  kafka:
+    listeners:
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+        authentication:
+          type: scram-sha-512
+    authorization:
+      type: simple
+    config:
+      auto.create.topics.enable: false      # chaque topic est déclaré (KafkaTopic)
+      default.replication.factor: 3
+      min.insync.replicas: 2                 # avec acks=all : une écriture survit à la perte d'un broker
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}

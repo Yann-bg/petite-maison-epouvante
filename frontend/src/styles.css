@@ -1,0 +1,227 @@
+/*
+ * Styles globaux. Les couleurs sont des variables posées par src/app/theme/theme.ts (source unique, contraste
+ * vérifié par test) : aucune couleur en dur ici. Polices système uniquement : aucune requête vers un CDN.
+ */
+:root {
+  --police-titre: Rockwell, 'Rockwell Nova', 'Roboto Slab', 'DejaVu Serif', Georgia, serif;
+  --police-texte: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --police-cote: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'DejaVu Sans Mono', monospace;
+  --espace: 1rem;
+  --largeur: 72rem;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--police-texte);
+  font-size: 100%;
+  line-height: 1.55;
+  color: var(--encre);
+  background: var(--papier);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--papier);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--police-titre);
+  line-height: 1.15;
+  margin: 0 0 0.5em;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem);
+  letter-spacing: 0.01em;
+}
+
+h1:focus {
+  outline: none;
+}
+
+h1:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
+h2 {
+  font-size: 1.3rem;
+}
+
+p {
+  margin: 0 0 1em;
+  max-width: 68ch;
+}
+
+a {
+  color: var(--sang);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 2px;
+  border: 2px solid var(--sang);
+  background: var(--sang);
+  color: var(--blanc);
+  padding: 0.55rem 1.1rem;
+  min-height: 2.75rem;
+}
+
+button.secondaire {
+  background: transparent;
+  color: var(--sang);
+}
+
+button[disabled] {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+input[type='text'],
+textarea,
+select {
+  font: inherit;
+  color: var(--encre);
+  background: var(--carte);
+  border: 2px solid var(--encre-douce);
+  border-radius: 2px;
+  padding: 0.5rem 0.65rem;
+  width: 100%;
+  max-width: 40rem;
+}
+
+textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--sang);
+  border-width: 3px;
+}
+
+.aide {
+  color: var(--encre-douce);
+  font-size: 0.925rem;
+  margin: 0.15rem 0 0;
+}
+
+.erreur {
+  color: var(--sang);
+  font-weight: 600;
+  margin: 0.25rem 0 0;
+}
+
+.succes {
+  border-left: 6px solid var(--pharmacie);
+  background: var(--carte);
+  color: var(--encre);
+  padding: 0.75rem 1rem;
+}
+
+.alerte {
+  border-left: 6px solid var(--sang);
+  background: var(--carte);
+  color: var(--encre);
+  padding: 0.75rem 1rem;
+}
+
+.visuellement-cache {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.liste-nue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Étiquette de vidéoclub : signature visuelle des annonces (bord perforé, cote d'inventaire) */
+.etiquette {
+  position: relative;
+  background: var(--carte);
+  border: 1px solid var(--encre-douce);
+  border-left: 0;
+  padding: 1rem 1.1rem 1rem 1.6rem;
+  height: 100%;
+}
+
+.etiquette::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.7rem;
+  background: radial-gradient(circle at 0 50%, var(--papier) 0.28rem, transparent 0.3rem) 0 0 / 0.7rem 1rem repeat-y;
+  border-right: 1px dashed var(--encre-douce);
+}
+
+.cote {
+  font-family: var(--police-cote);
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--encre-douce);
+  margin: 0 0 0.4rem;
+}
+
+.tampon {
+  display: inline-block;
+  font-family: var(--police-cote);
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 2px solid currentColor;
+  padding: 0.05rem 0.4rem;
+  color: var(--pharmacie);
+}
+
+.tampon.don {
+  color: var(--sang);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

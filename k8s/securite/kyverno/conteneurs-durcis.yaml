@@ -1,0 +1,40 @@
+# Complète Pod Security Admission « restricted » (namespace.yaml), qui refuse déjà root, l'élévation
+# de privilèges, les capacités et l'absence de seccomp. Ajoute ce que ce niveau ne vérifie pas :
+#   - système de fichiers racine en lecture seule : un attaquant ne peut ni déposer d'outil ni modifier
+#     le code exécuté ;
+#   - mémoire limitée et CPU demandé : un pod ne peut pas affamer ses voisins, et le HPA a une base de calcul.
+# S'applique à tous les pods du namespace, y compris ceux créés par les opérateurs (Strimzi, CloudNativePG).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: conteneurs-durcis
+  annotations:
+    policies.kyverno.io/title: Conteneurs durcis
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: epouvante }
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: conteneurs
+      expression: >-
+        object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+  validations:
+    - expression: >-
+        variables.conteneurs.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem)
+        && c.securityContext.readOnlyRootFilesystem == true)
+      message: Chaque conteneur doit avoir un système de fichiers racine en lecture seule (readOnlyRootFilesystem).
+    - expression: >-
+        variables.conteneurs.all(c, has(c.resources) && has(c.resources.limits)
+        && 'memory' in c.resources.limits)
+      message: Chaque conteneur doit limiter sa mémoire (resources.limits.memory).
+    - expression: >-
+        variables.conteneurs.all(c, has(c.resources) && has(c.resources.requests)
+        && 'cpu' in c.resources.requests)
+      message: Chaque conteneur doit demander du CPU (resources.requests.cpu).
