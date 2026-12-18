@@ -124,8 +124,9 @@ jobs:
         if: steps.composants.outputs.frontend == 'true'
         working-directory: frontend
         run: |
-          npm ci --no-audit --no-fund
-          npx ng test --watch=false --coverage
+          # Comme ci-frontend.yml : sans script d'installation, binaire local uniquement
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run test -- --watch=false --coverage
           # Chemins du rapport relatifs à la racine du dépôt (attendu par Sonar)
           sed -i 's#^SF:src/#SF:frontend/src/#' coverage/frontend/lcov.info
 
